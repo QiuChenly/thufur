@@ -1,0 +1,127 @@
+--- a/MdeModulePkg/Bus/Ata/AtaAtapiPassThru/AhciMode.c
++++ b/MdeModulePkg/Bus/Ata/AtaAtapiPassThru/AhciMode.c
+@@ -824,7 +824,15 @@
+   Offset        = EFI_AHCI_PORT_START + Port * EFI_AHCI_PORT_REG_WIDTH + EFI_AHCI_PORT_IS;
+   PortInterrupt = AhciReadReg (PciIo, Offset);
+   if ((PortInterrupt & EFI_AHCI_PORT_IS_ERROR_MASK) != 0) {
+-    DEBUG ((DEBUG_ERROR, "AHCI: Error interrupt reported PxIS: %X\n", PortInterrupt));
++    //
++    // A task file error alone is the device's status, which the caller
++    // reports with the command.
++    //
++    DEBUG ((
++      (PortInterrupt & EFI_AHCI_PORT_IS_ERROR_MASK) == EFI_AHCI_PORT_IS_TFES ? DEBUG_INFO : DEBUG_ERROR,
++      "AHCI: Error interrupt reported PxIS: %X\n",
++      PortInterrupt
++      ));
+     return EFI_DEVICE_ERROR;
+   }
+ 
+@@ -1007,6 +1015,13 @@
+   UINT32                         Retry;
+   EFI_STATUS                     RecoveryStatus;
+   BOOLEAN                        DoRetry;
++  UINTN                          Level;
++
++  //
++  // An ATAPI device reports CHECK CONDITION, such as no medium, through an
++  // error status; the SCSI layer then reads the sense data.
++  //
++  Level = AtapiCommand != NULL ? DEBUG_INFO : DEBUG_ERROR;
+ 
+   if (Read) {
+     Flag = EfiPciIoOperationBusMasterWrite;
+@@ -1083,7 +1098,7 @@
+     }
+ 
+     if (Status == EFI_DEVICE_ERROR) {
+-      DEBUG ((DEBUG_ERROR, "PIO command failed at retry %d\n", Retry));
++      DEBUG ((Level, "PIO command failed at retry %d\n", Retry));
+       DoRetry        = AhciShouldCmdBeRetried (PciIo, Port); // needs to be called before error recovery
+       RecoveryStatus = AhciRecoverPortError (PciIo, Port);
+       if (!DoRetry || EFI_ERROR (RecoveryStatus)) {
+@@ -1114,13 +1129,13 @@
+   AhciDumpPortStatus (PciIo, AhciRegisters, Port, AtaStatusBlock);
+ 
+   if (Status == EFI_DEVICE_ERROR) {
+-    DEBUG ((DEBUG_ERROR, "Failed to execute command for PIO transfer:\n"));
++    DEBUG ((Level, "Failed to execute command for PIO transfer:\n"));
+     //
+     // Repeat command block here to make sure it is printed on
+     // device error debug level.
+     //
+-    AhciPrintCommandBlock (AtaCommandBlock, DEBUG_ERROR);
+-    AhciPrintStatusBlock (AtaStatusBlock, DEBUG_ERROR);
++    AhciPrintCommandBlock (AtaCommandBlock, Level);
++    AhciPrintStatusBlock (AtaStatusBlock, Level);
+   } else {
+     AhciPrintStatusBlock (AtaStatusBlock, DEBUG_VERBOSE);
+   }
+@@ -1440,6 +1455,9 @@
+   UINT32                 Retry;
+   EFI_STATUS             RecoveryStatus;
+   BOOLEAN                DoRetry;
++  UINTN                  Level;
++
++  Level = AtapiCommand != NULL ? DEBUG_INFO : DEBUG_ERROR;
+ 
+   //
+   // Package read needed
+@@ -1479,7 +1497,7 @@
+ 
+     Status = AhciWaitUntilFisReceived (PciIo, Port, Timeout, SataFisD2H);
+     if (Status == EFI_DEVICE_ERROR) {
+-      DEBUG ((DEBUG_ERROR, "Non data transfer failed at retry %d\n", Retry));
++      DEBUG ((Level, "Non data transfer failed at retry %d\n", Retry));
+       DoRetry        = AhciShouldCmdBeRetried (PciIo, Port); // call this before error recovery
+       RecoveryStatus = AhciRecoverPortError (PciIo, Port);
+       if (!DoRetry || EFI_ERROR (RecoveryStatus)) {
+@@ -1505,13 +1523,13 @@
+   AhciDumpPortStatus (PciIo, AhciRegisters, Port, AtaStatusBlock);
+ 
+   if (Status == EFI_DEVICE_ERROR) {
+-    DEBUG ((DEBUG_ERROR, "Failed to execute command for non data transfer:\n"));
++    DEBUG ((Level, "Failed to execute command for non data transfer:\n"));
+     //
+     // Repeat command block here to make sure it is printed on
+     // device error debug level.
+     //
+-    AhciPrintCommandBlock (AtaCommandBlock, DEBUG_ERROR);
+-    AhciPrintStatusBlock (AtaStatusBlock, DEBUG_ERROR);
++    AhciPrintCommandBlock (AtaCommandBlock, Level);
++    AhciPrintStatusBlock (AtaStatusBlock, Level);
+   } else {
+     AhciPrintStatusBlock (AtaStatusBlock, DEBUG_VERBOSE);
+   }
+--- a/MdeModulePkg/Core/Dxe/Mem/Page.c
++++ b/MdeModulePkg/Core/Dxe/Mem/Page.c
+@@ -877,7 +877,13 @@
+     }
+ 
+     if (Link == &gMemoryMap) {
+-      DEBUG ((DEBUG_ERROR | DEBUG_PAGE, "ConvertPages: failed to find range %lx - %lx\n", Start, End));
++      //
++      // Frees of unknown ranges are refused before this. What remains is an
++      // allocation at a fixed address without memory, such as an OS loader
++      // probing for its preferred base, or capabilities set on MMIO, which
++      // stay in the GCD; the caller gets EFI_NOT_FOUND.
++      //
++      DEBUG ((DEBUG_PAGE, "ConvertPages: failed to find range %lx - %lx\n", Start, End));
+       return EFI_NOT_FOUND;
+     }
+ 
+--- a/OvmfPkg/QemuKernelLoaderFsDxe/QemuKernelLoaderFsDxe.c
++++ b/OvmfPkg/QemuKernelLoaderFsDxe/QemuKernelLoaderFsDxe.c
+@@ -1079,7 +1079,11 @@
+   KernelBlob = &mKernelBlob[KernelBlobTypeKernel];
+ 
+   if (KernelBlob->Data == NULL) {
+-    Status = EFI_NOT_FOUND;
++    //
++    // A machine without a kernel is not a failure: the driver serves
++    // nothing, and the boot manager's lookup finds nothing quietly.
++    //
++    Status = EFI_SUCCESS;
+     goto FreeBlobs;
+   }
+ 

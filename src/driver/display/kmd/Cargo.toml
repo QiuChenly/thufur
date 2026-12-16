@@ -1,0 +1,19 @@
+[package]
+name = "thufur-kmd"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+build = "../../build.rs"
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[features]
+diagnostics = []
+
+[dependencies]
+thufur-driver-protocol = { path = "../../protocol" }
+
+[lints]
+workspace = true

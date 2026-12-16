@@ -1,0 +1,128 @@
+#!/bin/sh
+# Archive the App Store build with cloud-managed signing and export it for App
+# Store Connect, then show the entitlements the exported app was signed with.
+# `release upload` sends the exported archive to App Store Connect, and
+# `release dmg` exports the archive with Developer ID, has Apple notarize it
+# and packages the notarized app as the website's disk image.
+set -eu
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+output=.build/release
+archive=$output/Thufur.xcarchive
+exported=$output/export
+team=Q6778FGCPH
+
+# Export options for `destination`, export or upload, by `method`, by default
+# the App Store's.
+options() {
+    method=${2:-app-store-connect}
+    plist=$output/ExportOptions-$method-$1.plist
+    cat >"$plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>method</key><string>$method</string>
+    <key>destination</key><string>$1</string>
+    <key>teamID</key><string>$team</string>
+    <key>signingStyle</key><string>automatic</string>
+    <key>manageAppVersionAndBuildNumber</key><false/>
+    <key>uploadSymbols</key><true/>
+</dict></plist>
+EOF
+    printf '%s\n' "$plist"
+}
+
+# Prints the entitlements of the code at `path` and names the `wanted` ones
+# it lacks.
+entitlements() {
+    path=$1
+    shift
+    printf '\n%s\n' "${path#"$expanded"/}"
+    granted=$output/entitlements.plist
+    codesign -d --entitlements - --xml "$path" 2>/dev/null >"$granted"
+    plutil -p "$granted"
+    for key in "$@"; do
+        if [ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$granted" 2>/dev/null)" != true ]; then
+            printf 'MISSING: %s\n' "$key"
+            missing=1
+        fi
+    done
+}
+
+case ${1:-export} in
+export)
+    mkdir -p "$output"
+    rm -rf "$archive" "$exported"
+    xcodebuild -project src/app/macos/Thufur.xcodeproj -scheme Thufur -configuration Release \
+        -destination 'generic/platform=macOS' -derivedDataPath .build/xcode \
+        -archivePath "$archive" -allowProvisioningUpdates archive
+    xcodebuild -exportArchive -archivePath "$archive" -exportPath "$exported" \
+        -exportOptionsPlist "$(options export)" -allowProvisioningUpdates || {
+            echo "Exporting needs the team's Apple account in Xcode › Settings › Accounts" >&2
+            exit 70
+        }
+    # The store takes an installer package; its app is what the profile signed.
+    expanded=$output/expanded
+    rm -rf "$expanded"
+    pkgutil --expand-full "$exported/Thufur.pkg" "$expanded"
+    app=$(find "$expanded" -maxdepth 3 -name Thufur.app -type d | head -n 1)
+    [ -n "$app" ] || {
+        echo "The exported package holds no Thufur.app" >&2
+        exit 65
+    }
+    printf 'Build %s\n' "$(plutil -extract CFBundleVersion raw -o - "$app/Contents/Info.plist")"
+    printf '\nProvisioning profile\n'
+    security cms -D -i "$app/Contents/embedded.provisionprofile" >"$output/profile.plist"
+    plutil -extract Entitlements xml1 -o - "$output/profile.plist" | plutil -p -
+    missing=0
+    entitlements "$app" com.apple.vm.networking com.apple.developer.accessory-access.usb
+    entitlements "$app/Contents/Helpers/thufur" com.apple.security.hypervisor com.apple.security.cs.allow-jit
+    entitlements "$app/Contents/Helpers/thufur-mcp" com.apple.security.app-sandbox
+    if [ "$missing" -ne 0 ]; then
+        echo "warning: the exported app lacks entitlements listed as MISSING" >&2
+    fi
+    ;;
+upload)
+    [ -d "$archive" ] || {
+        echo "Run make release first" >&2
+        exit 66
+    }
+    xcodebuild -exportArchive -archivePath "$archive" -exportPath "$output/upload" \
+        -exportOptionsPlist "$(options upload)" -allowProvisioningUpdates
+    ;;
+dmg)
+    [ -d "$archive" ] || {
+        echo "Run make release first" >&2
+        exit 66
+    }
+    direct=$output/direct
+    rm -rf "$direct"
+    # A Developer ID export to the upload destination sends the app to Apple's
+    # notary service through the Xcode account.
+    xcodebuild -exportArchive -archivePath "$archive" -exportPath "$direct" \
+        -exportOptionsPlist "$(options upload developer-id)" -allowProvisioningUpdates
+    # The stapled app can be exported once Apple accepts it, usually within
+    # minutes.
+    tries=0
+    until xcodebuild -exportNotarizedApp -archivePath "$archive" -exportPath "$direct" >"$output/notarized.log" 2>&1; do
+        if grep -qiE 'invalid|rejected' "$output/notarized.log"; then
+            cat "$output/notarized.log" >&2
+            exit 65
+        fi
+        tries=$((tries + 1))
+        [ "$tries" -lt 60 ] || {
+            cat "$output/notarized.log" >&2
+            echo "Notarization did not finish in 30 minutes; run make dmg again later" >&2
+            exit 75
+        }
+        sleep 30
+    done
+    xcrun stapler validate "$direct/Thufur.app"
+    spctl --assess --type execute --verbose "$direct/Thufur.app"
+    script/build-dmg "$direct/Thufur.app"
+    ;;
+*)
+    echo "Usage: $0 [export | upload | dmg]" >&2
+    exit 64
+    ;;
+esac

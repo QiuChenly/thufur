@@ -1,0 +1,33 @@
+[package]
+name = "thufur-svga-device"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+
+[dependencies]
+libc = "0.2.189"
+thufur-driver-protocol = { path = "../../driver/protocol" }
+thufur-svga = { path = "../svga" }
+zerocopy = { version = "0.8.63", features = ["alloc", "derive"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+thufur-shader = { path = "../shader", default-features = false }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+ash = "0.38.0"
+thufur-shader = { path = "../shader" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+thufur-vmm-protocol = { path = "../../vmm/protocol" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Performance",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
+
+[lints]
+workspace = true

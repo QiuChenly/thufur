@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>moe.zhs.thufur</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Thufur</name>
+  <summary>Run other operating systems in virtual machines</summary>
+  <description>
+    <p>Thufur runs other operating systems, old and new, each in a window beside your apps.</p>
+  </description>
+  <url type="homepage">https://thufur.zhs.moe</url>
+  <launchable type="desktop-id">moe.zhs.thufur.desktop</launchable>
+  <developer id="moe.zhs">
+    <name translate="no">Akarin</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+</component>

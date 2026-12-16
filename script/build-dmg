@@ -1,0 +1,74 @@
+#!/bin/sh
+# Package APP, the notarized app script/release dmg exports, as the disk
+# image the website offers: the app beside a link to Applications. Finder
+# lays the window out, so the first run asks to let this terminal control
+# Finder.
+set -eu
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+app=${1:-.build/release/direct/Thufur.app}
+if [ ! -d "$app/Contents" ]; then
+    echo "No app at $app; run make dmg or name one" >&2
+    exit 66
+fi
+version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")
+work=.build/dmg
+staging=$work/staging
+image=$work/Thufur-$version.dmg
+volume=Thufur
+# Finder would lay out the volume already mounted under the name instead.
+if [ -e "/Volumes/$volume" ]; then
+    echo "Eject /Volumes/$volume first" >&2
+    exit 75
+fi
+
+rm -rf "$work"
+mkdir -p "$staging"
+ditto "$app" "$staging/Thufur.app"
+ln -s /Applications "$staging/Applications"
+hdiutil create -quiet -srcfolder "$staging" -volname "$volume" -fs HFS+ -format UDRW -ov "$work/writable.dmg"
+device=$(hdiutil attach -readwrite -noverify -noautoopen "$work/writable.dmg" | awk '/Apple_HFS/ { print $1 }')
+trap 'hdiutil detach -quiet -force "$device" 2>/dev/null || true' EXIT
+# The bounds hold a 640 × 320 window below its title bar.
+osascript <<SCRIPT
+tell application "Finder"
+    tell disk "$volume"
+        open
+        set current view of container window to icon view
+        set toolbar visible of container window to false
+        set statusbar visible of container window to false
+        set bounds of container window to {200, 120, 840, 468}
+        set options to icon view options of container window
+        set arrangement of options to not arranged
+        set icon size of options to 128
+        set text size of options to 13
+        set position of item "Thufur.app" of container window to {170, 139}
+        set position of item "Applications" of container window to {470, 139}
+        update without registering applications
+        close
+    end tell
+end tell
+SCRIPT
+# Finder writes the layout to .DS_Store after the window closes.
+tries=0
+while [ ! -s "/Volumes/$volume/.DS_Store" ] && [ "$tries" -lt 50 ]; do
+    sleep 0.2
+    tries=$((tries + 1))
+done
+[ -s "/Volumes/$volume/.DS_Store" ] || {
+    echo "Finder wrote no layout to the volume" >&2
+    exit 70
+}
+# Finder drops a volume icon it finds while it opens the window, so the icon
+# goes in afterwards, and its file below the window, out of sight where
+# Finder shows hidden files.
+cp "$app/Contents/Resources/Thufur.icns" "/Volumes/$volume/.VolumeIcon.icns"
+SetFile -a C "/Volumes/$volume"
+osascript -e "tell application \"Finder\" to set position of item \".VolumeIcon.icns\" of disk \"$volume\" to {170, 500}"
+rm -rf "/Volumes/$volume/.fseventsd"
+sync
+hdiutil detach -quiet "$device"
+trap - EXIT
+hdiutil convert -quiet "$work/writable.dmg" -format ULFO -o "$image"
+rm -rf "$work/writable.dmg" "$staging"
+printf '%s\n' "$image"

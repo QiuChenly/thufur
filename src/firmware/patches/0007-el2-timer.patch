@@ -1,0 +1,231 @@
+--- a/ArmPkg/Library/ArmGenericTimerVirtCounterLib/ArmGenericTimerVirtCounterLib.c
++++ b/ArmPkg/Library/ArmGenericTimerVirtCounterLib/ArmGenericTimerVirtCounterLib.c
+@@ -10,6 +10,19 @@
+ #include <Library/ArmGenericTimerCounterLib.h>
+ #include <Library/ArmLib.h>
+ 
++//
++// A virtual timer never fires at Hypervisor.framework's virtual EL2, while
++// the physical timer does, as on hardware firmware at EL2.
++//
++STATIC
++BOOLEAN
++UsePhysicalTimer (
++  VOID
++  )
++{
++  return ArmReadCurrentEL () == AARCH64_EL2;
++}
++
+ VOID
+ EFIAPI
+ ArmGenericTimerEnableTimer (
+@@ -18,9 +31,13 @@
+ {
+   UINTN  TimerCtrlReg;
+ 
+-  TimerCtrlReg  = ArmReadCntvCtl ();
++  TimerCtrlReg  = UsePhysicalTimer () ? ArmReadCntpCtl () : ArmReadCntvCtl ();
+   TimerCtrlReg |= ARM_ARCH_TIMER_ENABLE;
+-  ArmWriteCntvCtl (TimerCtrlReg);
++  if (UsePhysicalTimer ()) {
++    ArmWriteCntpCtl (TimerCtrlReg);
++  } else {
++    ArmWriteCntvCtl (TimerCtrlReg);
++  }
+ }
+ 
+ VOID
+@@ -39,9 +56,13 @@
+ {
+   UINTN  TimerCtrlReg;
+ 
+-  TimerCtrlReg  = ArmReadCntvCtl ();
++  TimerCtrlReg  = UsePhysicalTimer () ? ArmReadCntpCtl () : ArmReadCntvCtl ();
+   TimerCtrlReg &= ~ARM_ARCH_TIMER_ENABLE;
+-  ArmWriteCntvCtl (TimerCtrlReg);
++  if (UsePhysicalTimer ()) {
++    ArmWriteCntpCtl (TimerCtrlReg);
++  } else {
++    ArmWriteCntvCtl (TimerCtrlReg);
++  }
+ }
+ 
+ VOID
+@@ -68,7 +89,7 @@
+   VOID
+   )
+ {
+-  return ArmReadCntvTval ();
++  return UsePhysicalTimer () ? ArmReadCntpTval () : ArmReadCntvTval ();
+ }
+ 
+ VOID
+@@ -77,7 +98,11 @@
+   IN   UINTN  Value
+   )
+ {
+-  ArmWriteCntvTval (Value);
++  if (UsePhysicalTimer ()) {
++    ArmWriteCntpTval (Value);
++  } else {
++    ArmWriteCntvTval (Value);
++  }
+ }
+ 
+ UINT64
+@@ -86,7 +111,7 @@
+   VOID
+   )
+ {
+-  return ArmReadCntvCt ();
++  return UsePhysicalTimer () ? ArmReadCntPct () : ArmReadCntvCt ();
+ }
+ 
+ UINTN
+@@ -95,7 +120,7 @@
+   VOID
+   )
+ {
+-  return ArmReadCntvCtl ();
++  return UsePhysicalTimer () ? ArmReadCntpCtl () : ArmReadCntvCtl ();
+ }
+ 
+ VOID
+@@ -104,7 +129,11 @@
+   UINTN  Value
+   )
+ {
+-  ArmWriteCntvCtl (Value);
++  if (UsePhysicalTimer ()) {
++    ArmWriteCntpCtl (Value);
++  } else {
++    ArmWriteCntvCtl (Value);
++  }
+ }
+ 
+ UINT64
+@@ -113,7 +142,7 @@
+   VOID
+   )
+ {
+-  return ArmReadCntvCval ();
++  return UsePhysicalTimer () ? ArmReadCntpCval () : ArmReadCntvCval ();
+ }
+ 
+ VOID
+@@ -122,5 +151,9 @@
+   IN   UINT64  Value
+   )
+ {
+-  ArmWriteCntvCval (Value);
++  if (UsePhysicalTimer ()) {
++    ArmWriteCntpCval (Value);
++  } else {
++    ArmWriteCntvCval (Value);
++  }
+ }
+--- a/ArmPkg/Drivers/TimerDxe/TimerDxe.c
++++ b/ArmPkg/Drivers/TimerDxe/TimerDxe.c
+@@ -25,6 +25,10 @@
+ // The notification function to call on every timer interrupt.
+ EFI_TIMER_NOTIFY  mTimerNotifyFunction     = (EFI_TIMER_NOTIFY)NULL;
+ EFI_EVENT         EfiExitBootServicesEvent = (EFI_EVENT)NULL;
++// RestoreTPL as it was before PolledRestoreTpl took its place, at EL2
++EFI_RESTORE_TPL   mRestoreTpl = NULL;
++// Whether PolledRestoreTpl is running a tick
++BOOLEAN           mPolling = FALSE;
+ 
+ // The current period of the timer interrupt
+ UINT64  mTimerPeriod = 0;
+@@ -95,6 +99,12 @@
+   )
+ {
+   ArmGenericTimerDisableTimer ();
++
++  if (mRestoreTpl != NULL) {
++    gBS->RestoreTPL = mRestoreTpl;
++    gBS->Hdr.CRC32  = 0;
++    gBS->CalculateCrc32 (gBS, gBS->Hdr.HeaderSize, &gBS->Hdr.CRC32);
++  }
+ }
+ 
+ /**
+@@ -334,6 +344,35 @@
+   }
+ 
+   gBS->RestoreTPL (OriginalTPL);
++}
++
++/**
++  Windows' boot applications run at EL2 and clear HCR_EL2.IMO before they call
++  back into this firmware, which no interrupt can reach then, and they run at
++  EL1 between calls, so the bit must stay clear. Take the tick here instead,
++  or timer events and with them the USB keyboard stop.
++
++  @param  NewTpl  The task priority level to restore.
++**/
++STATIC
++VOID
++EFIAPI
++PolledRestoreTpl (
++  IN EFI_TPL  NewTpl
++  )
++{
++  EFI_SYSTEM_CONTEXT  Context;
++
++  mRestoreTpl (NewTpl);
++  if (!mPolling && (NewTpl < TPL_HIGH_LEVEL) &&
++      ((ArmReadHcr () & ARM_HCR_IMO) == 0) &&
++      ((ArmGenericTimerGetTimerCtrlReg () & ARM_ARCH_TIMER_ISTATUS) != 0))
++  {
++    mPolling                     = TRUE;
++    Context.SystemContextAArch64 = NULL;
++    TimerInterruptHandler (PcdGet32 (PcdArmArchTimerIntrNum), Context);
++    mPolling = FALSE;
++  }
+ }
+ 
+ /**
+@@ -419,6 +458,13 @@
+   TimerCtrlReg = ARM_ARCH_TIMER_ENABLE;
+   ArmGenericTimerSetTimerCtrlReg (TimerCtrlReg);
+ 
++  if (ArmReadCurrentEL () == AARCH64_EL2) {
++    mRestoreTpl     = gBS->RestoreTPL;
++    gBS->RestoreTPL = PolledRestoreTpl;
++    gBS->Hdr.CRC32  = 0;
++    gBS->CalculateCrc32 (gBS, gBS->Hdr.HeaderSize, &gBS->Hdr.CRC32);
++  }
++
+   // Register for an ExitBootServicesEvent
+   Status = gBS->CreateEvent (EVT_SIGNAL_EXIT_BOOT_SERVICES, TPL_NOTIFY, ExitBootServicesEvent, NULL, &EfiExitBootServicesEvent);
+   ASSERT_EFI_ERROR (Status);
+--- a/MdeModulePkg/Universal/Console/ConSplitterDxe/ConSplitter.c
++++ b/MdeModulePkg/Universal/Console/ConSplitterDxe/ConSplitter.c
+@@ -3650,6 +3650,12 @@
+     gBS->SignalEvent (Private->ConnectConInEvent);
+     mConInIsConnect = TRUE;
+   }
++
++  //
++  // A boot application at EL2 leaves no interrupt to this firmware; the timer
++  // driver takes its tick in RestoreTPL, and only ticks fill the key queues.
++  //
++  gBS->RestoreTPL (gBS->RaiseTPL (TPL_NOTIFY));
+ 
+   return ConSplitterTextInPrivateReadKeyStroke (Private, Key);
+ }
+@@ -3829,6 +3835,12 @@
+   if (KeyData == NULL) {
+     return EFI_INVALID_PARAMETER;
+   }
++
++  //
++  // A boot application at EL2 leaves no interrupt to this firmware; the timer
++  // driver takes its tick in RestoreTPL, and only ticks fill the key queues.
++  //
++  gBS->RestoreTPL (gBS->RaiseTPL (TPL_NOTIFY));
+ 
+   Private = TEXT_IN_EX_SPLITTER_PRIVATE_DATA_FROM_THIS (This);
+ 

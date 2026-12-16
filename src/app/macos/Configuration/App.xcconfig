@@ -1,0 +1,21 @@
+#include "Project.xcconfig"
+
+PRODUCT_NAME = Thufur
+// A plain build keeps the executable's symbols, which its dSYM already holds.
+DEPLOYMENT_POSTPROCESSING[config=Release] = YES
+INFOPLIST_FILE = Configuration/Info.plist
+CODE_SIGN_ENTITLEMENTS = Configuration/Thufur.entitlements
+CODE_SIGN_ENTITLEMENTS[config=Testing] = Configuration/Testing.entitlements
+DEVELOPMENT_TEAM = Q6778FGCPH
+CODE_SIGN_IDENTITY = Apple Development
+// Test hosts stay ad hoc so the suites need no developer account.
+DEVELOPMENT_TEAM[config=Testing] =
+CODE_SIGN_IDENTITY[config=Testing] = -
+PROVISIONING_PROFILE_SUPPORTED[config=Testing] = NO
+ENABLE_APP_SANDBOX = YES
+ENABLE_HARDENED_RUNTIME = YES
+ASSETCATALOG_COMPILER_APPICON_NAME = Thufur
+SWIFT_INCLUDE_PATHS = $(SRCROOT)/Manager
+LIBRARY_SEARCH_PATHS = $(THUFUR_ROOT)/target/release
+OTHER_LDFLAGS = $(inherited) -lthufur_manager -framework IOSurface -framework CoreFoundation -framework Security -framework SystemConfiguration -framework MediaPlayer -framework vmnet
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks

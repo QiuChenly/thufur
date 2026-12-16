@@ -1,0 +1,78 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Check Thufur's license split: Apache-2.0 for what overlaps QEMU, so the VMM
+# can stand alone as a permissive alternative, and GPL-3.0-or-later for the
+# rest. Each crate declares its area's license in Cargo.toml and through a
+# symlink to the root text, and no Apache library depends on a GPL crate. A
+# binary may link GPL crates: it is then distributed under the GPL as a whole,
+# while its own sources stay Apache-2.0.
+set -eu
+cd "$(dirname -- "$0")/.."
+
+# The license of a crate's directory.
+area() {
+    case $1/ in
+    src/vmm/* | src/network/* | src/helper/* | src/config/* | src/cli/*) expected=Apache-2.0 ;;
+    *) expected=GPL-3.0-or-later ;;
+    esac
+}
+
+failed=0
+fail() {
+    printf 'check-licenses: %s\n' "$*" >&2
+    failed=1
+}
+
+file_name() {
+    case $1 in
+    Apache-2.0) echo LICENSE-APACHE ;;
+    *) echo LICENSE-GPL ;;
+    esac
+}
+
+for text in LICENSE-APACHE LICENSE-GPL; do
+    [ -f "$text" ] && [ ! -L "$text" ] || fail "$text must be the license's full text at the root"
+done
+
+metadata=$(cargo metadata --offline --locked --format-version 1 --no-deps)
+root=$(printf '%s' "$metadata" | jq -r .workspace_root)
+
+# One license per crate, declared in Cargo.toml and by a symlink to its text.
+while IFS='	' read -r name license manifest; do
+    dir=$(dirname -- "$manifest")
+    dir=${dir#"$root"/}
+    area "$dir"
+    [ "$license" = "$expected" ] || fail "$name declares $license but its area is $expected"
+    grep -Eq '^[[:space:]]*license-file[[:space:]]*=' "$dir/Cargo.toml" &&
+        fail "$name uses license-file; declare license and symlink the text"
+    want=$(file_name "$expected")
+    for text in LICENSE-APACHE LICENSE-GPL LICENSE; do
+        [ "$text" = "$want" ] && continue
+        { [ -e "$dir/$text" ] || [ -L "$dir/$text" ]; } && fail "$dir/$text does not belong to $name, a $expected crate"
+    done
+    prefix=$(printf '%s\n' "$dir" | sed 's|[^/][^/]*|..|g')
+    if [ ! -L "$dir/$want" ]; then
+        fail "$dir needs $want, a symlink to $prefix/$want"
+    elif [ "$(readlink "$dir/$want")" != "$prefix/$want" ] || [ ! -f "$dir/$want" ]; then
+        fail "$dir/$want must link to $prefix/$want"
+    fi
+done <<EOF
+$(printf '%s' "$metadata" | jq -r '.packages[] | [.name, .license, .manifest_path] | @tsv')
+EOF
+
+# No Apache library depends on a GPL crate, except through dev-dependencies,
+# which only its tests link.
+edges=$(printf '%s' "$metadata" | jq -r '
+    ([.packages[] | {key: .name, value: .license}] | from_entries) as $license
+    | .packages[]
+    | select(.license == "Apache-2.0")
+    | select(any(.targets[].kind[]; . == "lib" or . == "rlib" or . == "staticlib" or . == "cdylib" or . == "proc-macro"))
+    | .name as $from
+    | .dependencies[]
+    | select(.kind != "dev" and $license[.name] == "GPL-3.0-or-later")
+    | "\($from)>\(.name)"' | sort -u)
+for edge in $edges; do
+    fail "the Apache library ${edge%>*} depends on the GPL crate ${edge#*>}"
+done
+
+[ "$failed" = 0 ] || exit 1

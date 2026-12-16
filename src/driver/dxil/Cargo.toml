@@ -1,0 +1,12 @@
+[package]
+name = "thufur-dxil"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+
+[dependencies]
+thufur-driver-protocol = { path = "../protocol" }
+
+[lints]
+workspace = true

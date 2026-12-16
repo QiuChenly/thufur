@@ -1,0 +1,120 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Build the pinned native dependencies in a repository-local prefix.
+set -eu
+
+openssl=openssl-3.5.9
+libtpms=libtpms-0.10.2
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+state_root="${project_root}/.build/macos-native"
+downloads="${state_root}/downloads"
+sources="${state_root}/sources"
+build_root="${state_root}/build"
+prefix="${state_root}/prefix"
+jobs=${JOBS:-$(sysctl -n hw.ncpu)}
+
+export TMPDIR="${state_root}/tmp"
+export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.0}
+
+if [ ! -f "${state_root}/deployment-target" ] ||
+    [ "$(cat "${state_root}/deployment-target")" != "$MACOSX_DEPLOYMENT_TARGET" ]; then
+    rm -rf "${build_root}" "${prefix}"
+fi
+
+mkdir -p "${downloads}" "${sources}" "${build_root}" "${prefix}" "${TMPDIR}"
+
+fetch() {
+    url=$1
+    filename=$2
+    expected=$3
+    target="${downloads}/${filename}"
+    if [ ! -f "${target}" ]; then
+        curl --fail --location --retry 3 --output "${target}.partial" "${url}"
+        mv "${target}.partial" "${target}"
+    fi
+    actual=$(shasum -a 256 "${target}" | awk '{print $1}')
+    if [ "${actual}" != "${expected}" ]; then
+        echo "Checksum mismatch for ${filename}: expected ${expected}, got ${actual}" >&2
+        exit 65
+    fi
+}
+
+extract() {
+    archive=$1
+    directory=$2
+    if [ ! -d "${sources}/${directory}" ]; then
+        tar -xf "${downloads}/${archive}" -C "${sources}"
+    fi
+}
+
+fetch "https://github.com/openssl/openssl/releases/download/${openssl}/${openssl}.tar.gz" \
+    "${openssl}.tar.gz" \
+    "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
+fetch "https://github.com/stefanberger/libtpms/archive/refs/tags/v${libtpms#libtpms-}.tar.gz" \
+    "${libtpms}.tar.gz" \
+    "edac03680f8a4a1c5c1d609a10e3f41e1a129e38ff5158f0c8deaedc719fb127"
+
+extract "${openssl}.tar.gz" "$openssl"
+extract "${libtpms}.tar.gz" "$libtpms"
+
+# libtpms ships no configure script; a container generates it without
+# installing autotools on the host.
+if [ ! -f "${sources}/${libtpms}/configure" ]; then
+    docker run --rm -v "${sources}/${libtpms}:/source" debian:bookworm-slim sh -ec '
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends autoconf automake libtool pkg-config >/dev/null
+        cd /source
+        autoreconf -fi
+    '
+fi
+
+# The builds below see no Homebrew tools or libraries.
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+# libtpms's configure finds OpenSSL through these, not pkg-config.
+export CPPFLAGS="-I${prefix}/include"
+export CFLAGS="-O3 -fno-omit-frame-pointer -Werror=unguarded-availability-new"
+export CXXFLAGS="${CFLAGS}"
+export LDFLAGS="-L${prefix}/lib"
+
+build_openssl() {
+    component="${build_root}/openssl"
+    [ ! -f "${component}/.installed" ] || return 0
+    mkdir -p "$component"
+    cd "$component"
+    perl "${sources}/${openssl}/Configure" --prefix="$prefix" --libdir=lib \
+        no-shared no-tests no-apps no-docs no-module
+    make -j"${jobs}"
+    make install_sw
+    touch .installed
+}
+
+build_libtpms() {
+    component="${build_root}/libtpms"
+    # A common symbol for the TPM's NV array asks ld for more alignment
+    # than a Mach-O segment can provide.
+    flags="$CFLAGS -fno-common"
+    if [ -f "$component/.installed" ] && [ -f "$prefix/lib/libtpms.a" ] &&
+        grep -Fq "CFLAGS = $flags" "$component/Makefile"; then
+        return
+    fi
+    mkdir -p "$component"
+    cd "$component"
+    [ ! -f Makefile ] || make clean
+    CFLAGS="$flags" "${sources}/${libtpms}/configure" --prefix="$prefix" \
+        --disable-shared --enable-static --without-tpm1 --with-tpm2 --with-openssl
+    make -j"${jobs}"
+    make install
+    touch .installed
+}
+
+# The notices of the libraries the app links, for script/generate-licenses.
+install_license() {
+    mkdir -p "${prefix}/share/licenses/$1"
+    cp "${sources}/$1/$2" "${prefix}/share/licenses/$1/"
+}
+
+build_openssl
+build_libtpms
+install_license "$openssl" LICENSE.txt
+install_license "$libtpms" LICENSE
+printf '%s\n' "$MACOSX_DEPLOYMENT_TARGET" >"${state_root}/deployment-target"

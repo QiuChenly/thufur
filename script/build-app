@@ -1,0 +1,60 @@
+#!/bin/sh
+# Xcode builds current VM products before embedding the runtime.
+set -eu
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+case "$1" in
+manager)
+    export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+    if ! command -v cargo >/dev/null 2>&1; then
+        cargo_path=$(rustup which cargo)
+        export PATH="$(dirname -- "$cargo_path"):$PATH"
+    fi
+    make metal
+    cargo build --offline --locked --release -p thufur-manager -p thufur -p thufur-mcp
+    make firmware
+    script/generate-licenses
+    ;;
+runtime)
+    resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+    helpers="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
+    frameworks="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+    firmware_directory="$resources/Firmware"
+    rm -rf "$helpers" "$firmware_directory"
+    mkdir -p "$helpers" "$frameworks" "$firmware_directory"
+    cp target/release/thufur "$helpers/thufur"
+    cp target/release/thufur-mcp "$helpers/thufur-mcp"
+    cp .build/metal/libthufur_render_metal.dylib "$frameworks/libthufur_render_metal.dylib"
+    for firmware in bios-x86.bin vgabios-x86.bin uefi-x86_64-code.fd uefi-x86_64-vars.fd \
+        uefi-arm64-code.fd uefi-arm64-vars.fd; do
+        cp ".build/firmware/$firmware" "$firmware_directory/$firmware"
+    done
+    cp .build/licenses/Licenses.txt "$resources/Licenses.txt"
+    # The workspace manifest holds the app's version for every platform.
+    version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+    plutil -replace CFBundleShortVersionString -string "$version" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+    rm -f "$resources/Thufur Tools.iso"
+    if [ -f ".build/tools/Thufur Tools.iso" ]; then
+        cp ".build/tools/Thufur Tools.iso" "$resources/Thufur Tools.iso"
+    fi
+    install_name_tool -id '@rpath/libthufur_render_metal.dylib' "$frameworks/libthufur_render_metal.dylib"
+    xcrun strip -S -x "$helpers/thufur" "$helpers/thufur-mcp" "$frameworks/libthufur_render_metal.dylib"
+    if [ "$CODE_SIGNING_ALLOWED" != NO ]; then
+        identity=${EXPANDED_CODE_SIGN_IDENTITY:--}
+        codesign --force --sign "$identity" "$frameworks/libthufur_render_metal.dylib"
+        # The hardened runtime's library validation needs a team, which an ad
+        # hoc test build lacks.
+        if [ "$identity" = - ]; then
+            set --
+        else
+            set -- --options runtime
+        fi
+        codesign --force --sign "$identity" "$@" --identifier moe.zhs.thufur.thufur \
+            --entitlements src/app/macos/Configuration/VMM.entitlements "$helpers/thufur"
+        # MCP clients launch the relay themselves, so it has a sandbox of its
+        # own instead of inheriting the app's.
+        codesign --force --sign "$identity" "$@" --identifier moe.zhs.thufur.mcp \
+            --entitlements src/app/macos/Configuration/MCP.entitlements "$helpers/thufur-mcp"
+    fi
+    ;;
+esac

@@ -1,0 +1,70 @@
+--- a/ArmVirtPkg/ArmVirt.dsc.inc
++++ b/ArmVirtPkg/ArmVirt.dsc.inc
+@@ -11,7 +11,7 @@
+ [Defines]
+   DEFINE DEBUG_PRINT_ERROR_LEVEL = 0x8000004F
+ 
+-!if $(TARGET) != NOOPT
++!if $(TARGET) != NOOPT && $(SECURE_BOOT_ENABLE) != TRUE
+   DEFINE FD_SIZE_IN_MB    = 2
+ !else
+   DEFINE FD_SIZE_IN_MB    = 3
+--- a/ArmVirtPkg/ArmVirtQemu.dsc
++++ b/ArmVirtPkg/ArmVirtQemu.dsc
+@@ -28,7 +28,7 @@
+   # -D FLAG=VALUE
+   #
+   DEFINE TTY_TERMINAL            = FALSE
+-  DEFINE SECURE_BOOT_ENABLE      = FALSE
++  DEFINE SECURE_BOOT_ENABLE      = TRUE
+   DEFINE TPM2_ENABLE             = FALSE
+   DEFINE TPM2_CONFIG_ENABLE      = FALSE
+   DEFINE CAVIUM_ERRATUM_27456    = FALSE
+@@ -408,6 +408,7 @@
+       NULL|SecurityPkg/Library/DxeTpm2MeasureBootLib/DxeTpm2MeasureBootLib.inf
+ !endif
+   }
++  OvmfPkg/ThufurSecureBoot/SecureBoot.inf
+   SecurityPkg/VariableAuthenticated/SecureBootConfigDxe/SecureBootConfigDxe.inf
+   OvmfPkg/EnrollDefaultKeys/EnrollDefaultKeys.inf
+ !else
+--- a/ArmVirtPkg/ArmVirtQemuFvMain.fdf.inc
++++ b/ArmVirtPkg/ArmVirtQemuFvMain.fdf.inc
+@@ -54,6 +54,7 @@ READ_LOCK_STATUS   = TRUE
+   INF MdeModulePkg/Universal/FaultTolerantWriteDxe/FaultTolerantWriteDxe.inf
+   INF MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
+ !if $(SECURE_BOOT_ENABLE) == TRUE
++  INF OvmfPkg/ThufurSecureBoot/SecureBoot.inf
+   INF SecurityPkg/VariableAuthenticated/SecureBootConfigDxe/SecureBootConfigDxe.inf
+ !endif
+   INF MdeModulePkg/Universal/MonotonicCounterRuntimeDxe/MonotonicCounterRuntimeDxe.inf
+--- a/OvmfPkg/OvmfPkgX64.dsc
++++ b/OvmfPkg/OvmfPkgX64.dsc
+@@ -29,8 +29,8 @@
+   # Defines for default states.  These can be changed on the command line.
+   # -D FLAG=VALUE
+   #
+-  DEFINE SECURE_BOOT_ENABLE      = FALSE
++  DEFINE SECURE_BOOT_ENABLE      = TRUE
+   DEFINE SMM_REQUIRE             = FALSE
+   DEFINE SOURCE_DEBUG_ENABLE     = FALSE
+   DEFINE CC_MEASUREMENT_ENABLE   = TRUE
+ 
+@@ -967,6 +967,7 @@
+ !include OvmfPkg/Include/Dsc/OvmfRngComponents.dsc.inc
+ 
+ !if $(SECURE_BOOT_ENABLE) == TRUE
++  OvmfPkg/ThufurSecureBoot/SecureBoot.inf
+   SecurityPkg/VariableAuthenticated/SecureBootConfigDxe/SecureBootConfigDxe.inf
+   OvmfPkg/EnrollDefaultKeys/EnrollDefaultKeys.inf
+ !endif
+--- a/OvmfPkg/OvmfPkgX64.fdf
++++ b/OvmfPkg/OvmfPkgX64.fdf
+@@ -276,6 +276,7 @@ INF  OvmfPkg/LsiScsiDxe/LsiScsiDxe.inf
+ !endif
+ 
+ !if $(SECURE_BOOT_ENABLE) == TRUE
++  INF  OvmfPkg/ThufurSecureBoot/SecureBoot.inf
+   INF  SecurityPkg/VariableAuthenticated/SecureBootConfigDxe/SecureBootConfigDxe.inf
+ !endif
+ 

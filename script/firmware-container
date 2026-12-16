@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Run a firmware build script in its container. The image is named by digest
+# and its packages come from Debian's archive as it stood when the image was
+# made, so every build runs the same tools and two builds of one tree give
+# the same firmware.
+set -eu
+image=debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+snapshot=20261123T000000Z
+if [ "$#" -lt 3 ]; then
+    echo "Usage: $0 script packages arguments [docker-option...]" >&2
+    exit 64
+fi
+name=$1
+packages=$2
+arguments=$3
+shift 3
+
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+mkdir -p "$project_root/.build/firmware"
+docker run --rm --platform linux/arm64 "$@" \
+    -v "$project_root/src/firmware:/overlay:ro" \
+    -v "$project_root/script:/script:ro" -v "$project_root/.build/firmware:/out" \
+    "$image" sh -ec '
+    rm -f /etc/apt/sources.list.d/*
+    # A snapshot is past the date its Release file is valid until; apt still
+    # checks the signature.
+    for source in "debian bookworm" "debian bookworm-updates" "debian-security bookworm-security"; do
+        echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/${source% *}/$1 ${source#* } main"
+    done >/etc/apt/sources.list
+    apt-get update -qq
+    apt-get install -y -qq --no-install-recommends $2 >/dev/null
+    exec sh "/script/$3" --container $4
+    ' firmware-container "$snapshot" "$packages" "$name" "$arguments"

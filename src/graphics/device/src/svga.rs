@@ -1,0 +1,13 @@
+//! The SVGA frontend: the device, its registers, guest memory regions, the
+//! display, the command FIFO and command buffers.
+pub mod command_buffers;
+pub mod cursor;
+mod device;
+mod diagnostics;
+pub mod display;
+pub mod fifo;
+pub mod gmr;
+pub mod gmrfb;
+mod registers;
+pub mod screens;
+pub mod watch;

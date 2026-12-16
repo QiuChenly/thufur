@@ -1,0 +1,42 @@
+[workspace]
+members = ["src/driver/dxil", "src/graphics/shader", "src/graphics/svga", "src/graphics/device", "src/graphics/adapter", "tests/device-host", "src/cli", "src/config", "src/guest/protocol", "src/guest/session", "src/guest/agent", "src/guest/desktop", "src/manager", "src/app/linux", "src/mcp", "src/network", "src/helper", "src/vmm", "src/vmm/protocol", "src/vmm/translator", "src/vmm/translator/arm64", "src/vmm/translator/x86", "src/driver/protocol", "src/driver/display/kmd", "src/driver/display/umd", "src/driver/network"]
+resolver = "3"
+
+[workspace.package]
+# The app's version. The crates that report it inherit it, and the others
+# keep 0.1.0.
+version = "0.2.0"
+edition = "2024"
+publish = false
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+# The translator runs guests' code in debug builds and their tests too; a
+# little optimization makes its suites several times faster.
+[profile.dev.package.thufur-translator]
+opt-level = 1
+
+[profile.dev.package.thufur-arm64]
+opt-level = 1
+
+[profile.dev.package.thufur-x86]
+opt-level = 1
+
+[profile.driver]
+inherits = "release"
+panic = "abort"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = "symbols"
+
+[profile.agent]
+inherits = "release"
+opt-level = "s"
+codegen-units = 1
+lto = "fat"

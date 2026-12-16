@@ -1,0 +1,65 @@
+#!/bin/sh
+# Cross-build test-signed Windows ARM64 and x64 driver images without host tool installs.
+set -eu
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+image=thufur-driver-build:1.99.1-x64
+sdk=$project_root/.build/ewdk/sdk
+output=$project_root/.build/driver
+only=
+diagnostics=
+check_only=
+usage() {
+    echo 'Usage: script/build-driver [--catalog-only | [--diagnostics] [--agents-only] [--check-only]]' >&2
+    exit 64
+}
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+    --catalog-only | --agents-only)
+        [ -z "$only" ] || usage
+        only=$1
+        ;;
+    --check-only) check_only=$1 ;;
+    --diagnostics) diagnostics=$1 ;;
+    *) usage ;;
+    esac
+    shift
+done
+set -- lib/crt/libcmt.lib lib/um/kernel32.lib lib/x86/crt/libcmt.lib lib/x86/um/kernel32.lib \
+    lib/x64/crt/libcmt.lib lib/x64/um/kernel32.lib
+case "$only" in
+--catalog-only)
+    [ -z "$check_only$diagnostics" ] || usage
+    set --
+    ;;
+--agents-only) ;;
+*) set -- "$@" km/dispmprt.h lib/x64/km/displib.lib lib/km/displib.lib lib/um/softintrin.lib ;;
+esac
+for file; do
+    if [ ! -f "$sdk/$file" ]; then
+        echo "Missing EWDK file: $sdk/$file. See src/driver/README.md for the required SDK layout." >&2
+        exit 66
+    fi
+done
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+    docker build -t "$image" -f script/windows/Dockerfile script/windows
+fi
+mkdir -p "$output"
+set --
+if [ "$only" != --catalog-only ]; then
+    registry=${CARGO_HOME:-$HOME/.cargo}/registry
+    set -- --mount "type=bind,source=$registry,target=/usr/local/cargo/registry" \
+        --mount "type=bind,source=$sdk,target=/sdk,readonly"
+fi
+if [ -z "$check_only" ]; then
+    # Builds and worktrees share the signing key outside the checkout.
+    signing=$HOME/.config/thufur/signing
+    mkdir -p "$signing"
+    chmod 700 "$signing"
+    set -- "$@" --mount "type=bind,source=$signing,target=/signing"
+fi
+docker run --rm "$@" \
+    --mount "type=bind,source=$project_root,target=/source,readonly" \
+    --mount "type=bind,source=$output,target=/output" \
+    "$image" sh -ec 'rustc --edition 2024 -O -o /tmp/builder /source/script/windows/builder.rs
+        exec /tmp/builder "$@"' builder --sdk /sdk --output /output --signing /signing $only $check_only $diagnostics

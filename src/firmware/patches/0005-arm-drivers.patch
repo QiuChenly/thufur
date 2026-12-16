@@ -1,0 +1,29 @@
+--- a/ArmVirtPkg/ArmVirtQemu.dsc
++++ b/ArmVirtPkg/ArmVirtQemu.dsc
+@@ -123,6 +123,8 @@
+ 
+ [LibraryClasses.common.UEFI_DRIVER]
+   UefiScsiLib|MdePkg/Library/UefiScsiLib/UefiScsiLib.inf
++  # Without RNDR, drivers such as TlsDxe draw entropy from RngDxe's TRNG.
++  RngLib|MdePkg/Library/DxeRngLib/DxeRngLib.inf
+ 
+ [BuildOptions]
+ !if $(CAVIUM_ERRATUM_27456) == TRUE
+@@ -558,7 +560,6 @@
+   #
+   # Video support
+   #
+-  OvmfPkg/QemuRamfbDxe/QemuRamfbDxe.inf
+   OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf
+   OvmfPkg/VirtioGpuDxe/VirtioGpu.inf
+   OvmfPkg/PlatformDxe/Platform.inf
+--- a/ArmVirtPkg/ArmVirtQemuFvMain.fdf.inc
++++ b/ArmVirtPkg/ArmVirtQemuFvMain.fdf.inc
+@@ -168,7 +168,6 @@
+   #
+   # Video support
+   #
+-  INF OvmfPkg/QemuRamfbDxe/QemuRamfbDxe.inf
+   INF OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf
+   INF OvmfPkg/VirtioGpuDxe/VirtioGpu.inf
+   INF OvmfPkg/PlatformDxe/Platform.inf

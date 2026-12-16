@@ -1,0 +1,46 @@
+[package]
+name = "thufur-manager"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+thufur-config = { path = "../config" }
+thufur-desktop = { path = "../guest/desktop" }
+thufur-guest = { path = "../guest/session" }
+thufur-mcp = { path = "../mcp" }
+thufur-network = { path = "../network" }
+thufur-vmm-protocol = { path = "../vmm/protocol" }
+png = "0.18"
+rustix = { version = "1.1.5", features = ["event", "fs", "mm", "net", "process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSError",
+    "NSFileManager",
+    "NSString",
+    "NSURL",
+] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+] }
+objc2-io-surface = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "libc",
+    "objc2-core-foundation",
+    "IOSurfaceRef",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+thufur-helper = { path = "../helper" }
+
+[lints]
+workspace = true

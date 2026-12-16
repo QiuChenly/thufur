@@ -1,0 +1,118 @@
+#!/bin/sh
+# Package the Linux app for this machine's architecture as an RPM and a
+# Debian package with their checksums in OUT, by default .build/packages:
+# script/install-linux installs under /usr in a staging tree, which rpmbuild
+# and dpkg-deb wrap. The binaries need the build system's glibc or a later
+# one, so a release is packaged from macOS, which builds in a container of
+# the oldest distribution the packages support.
+set -eu
+out=${OUT:-.build/packages}
+if [ "$(uname -s)" = Darwin ]; then
+    project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+    cd "$project_root"
+    script/generate-licenses --linux
+    rust=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+    image=thufur-linux-build
+    target=.build/linux
+    case ${LINUX_ARCH:-arm64} in
+    arm64) platform=linux/arm64 ;;
+    amd64)
+        platform=linux/amd64
+        image=$image:amd64
+        target=.build/amd64
+        out=${OUT:-.build/packages/amd64}
+        ;;
+    *)
+        echo "LINUX_ARCH must be arm64 or amd64" >&2
+        exit 1
+        ;;
+    esac
+    docker build --platform "$platform" -q -t "$image" --build-arg "RUST=$rust" script/linux >/dev/null
+    mkdir -p "$out" "$target"
+    exec docker run --platform "$platform" --rm \
+        -v "$project_root:/source:ro" -v "$project_root/$target:/target" \
+        -v "$(cd "$out" && pwd):/out" -v "${CARGO_HOME:-$HOME/.cargo}/registry:/root/.cargo/registry" \
+        -e OUT=/out -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_JOBS="${JOBS:-4}" \
+        -e NOTICES=.build/licenses/linux/Licenses.txt -w /source "$image" script/package-linux
+fi
+version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+arch=$(uname -m)
+case $arch in
+aarch64) deb_arch=arm64 ;;
+x86_64) deb_arch=amd64 ;;
+*)
+    echo "no Debian name for $arch" >&2
+    exit 1
+    ;;
+esac
+command -v rpmbuild >/dev/null && command -v dpkg-deb >/dev/null && command -v objdump >/dev/null || {
+    echo "packaging needs rpmbuild, dpkg-deb and objdump" >&2
+    exit 1
+}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+stage=$work/stage
+PREFIX=$stage/usr HELPER=/usr/libexec/thufur/thufur-helper script/install-linux
+mkdir -p "$out"
+summary="Run other operating systems in virtual machines"
+notices=${NOTICES:-.build/licenses/linux/Licenses.txt}
+licenses=$(cat "${notices%.txt}.spdx")
+homepage=https://thufur.zhs.moe
+
+# RPM takes the shared libraries the binaries link as its requirements; the
+# worker opens the Vulkan loader at run time, which no ELF header names, and
+# runs its helper through pkexec; it opens libasound too, without which
+# guests only go silent, so that is a recommendation.
+cat >"$work/thufur.spec" <<EOF
+Name: thufur
+Version: $version
+Release: 1
+Summary: $summary
+License: $licenses
+URL: $homepage
+Requires: libvulkan.so.1()(64bit)
+Requires: /usr/bin/pkexec
+Recommends: libasound.so.2()(64bit)
+%global debug_package %{nil}
+%description
+Thufur runs Windows, Linux and other operating systems in virtual machines.
+%install
+cp -a "$stage/." %{buildroot}/
+%files
+/usr/bin/thufur
+/usr/bin/thufur-app
+/usr/bin/thufur-mcp
+/usr/libexec/thufur
+/usr/share/thufur
+/usr/share/applications/moe.zhs.thufur.desktop
+/usr/share/metainfo/moe.zhs.thufur.metainfo.xml
+/usr/share/polkit-1/actions/moe.zhs.thufur.policy
+/usr/share/icons/hicolor/*/apps/moe.zhs.thufur*.svg
+%license /usr/share/licenses/thufur
+EOF
+rpmbuild -bb --define "_topdir $work/rpm" "$work/thufur.spec"
+cp "$work/rpm/RPMS/$arch/thufur-$version-1.$arch.rpm" "$out/"
+
+# Debian's library package names, at the GTK and libadwaita versions the app
+# is built against and the newest glibc symbol the binaries take, which RPM
+# finds for itself; dpkg-shlibdeps would need a Debian system.
+glibc=$(objdump -T "$stage/usr/bin/"* "$stage/usr/libexec/thufur/"* |
+    sed -n 's/.*GLIBC_\([0-9.]*\).*/\1/p' | sort -uV | tail -n 1)
+mkdir -p "$stage/DEBIAN"
+install -Dm644 "$stage/usr/share/thufur/Licenses.txt" "$stage/usr/share/doc/thufur/copyright"
+cat >"$stage/DEBIAN/control" <<EOF
+Package: thufur
+Version: $version-1
+Architecture: $deb_arch
+Maintainer: Akarin <i@zhs.moe>
+Installed-Size: $(du -sk "$stage/usr" | cut -f1)
+Depends: libc6 (>= $glibc), libgtk-4-1 (>= 4.14), libadwaita-1-0 (>= 1.5), libtpms0, libvulkan1, pkexec | policykit-1
+Recommends: libasound2t64 | libasound2, librsvg2-common
+Section: otherosfs
+Priority: optional
+Homepage: $homepage
+Description: $summary
+ Thufur runs Windows, Linux and other operating systems in virtual machines.
+EOF
+dpkg-deb --root-owner-group -Zxz --build "$stage" "$out/thufur_$version-1_$deb_arch.deb"
+(cd "$out" && sha256sum "thufur-$version-1.$arch.rpm" "thufur_$version-1_$deb_arch.deb" >SHA256SUMS)

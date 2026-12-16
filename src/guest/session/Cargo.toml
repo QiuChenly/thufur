@@ -1,0 +1,16 @@
+[package]
+name = "thufur-guest"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+
+[dependencies]
+thufur-guest-protocol = { path = "../protocol" }
+thufur-vmm-protocol = { path = "../../vmm/protocol" }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.5", features = ["event", "fs"] }
+
+[lints]
+workspace = true

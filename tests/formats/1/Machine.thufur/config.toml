@@ -1,0 +1,44 @@
+id = "5f0c8a4e-2b9d-4c61-8e7a-3d2f1b6a9c40"
+name = "Machine"
+
+[guest]
+kind = "windows"
+
+[hardware]
+architecture = "aarch64"
+chipset = "virt"
+cpus = 2
+memory = 2048
+tpm = true
+serial = false
+vmport = true
+
+[boot]
+firmware = "uefi"
+secure_boot = true
+
+[graphics]
+enabled = true
+memory = 512
+auto_resize = true
+identity = "thufur"
+
+[audio]
+enabled = true
+input = true
+
+[network]
+enabled = true
+mode = "nat"
+port_mappings = [{ protocol = "tcp", host_port = 2222, guest_port = 22 }]
+
+[storage]
+media = ["Disks/Disk.qcow2", "Images/Setup.iso"]
+
+[sharing]
+enabled = true
+entries = [{ path = "/Users/Shared", writable = false }]
+
+[tools]
+clipboard = "to_guest"
+commands = true

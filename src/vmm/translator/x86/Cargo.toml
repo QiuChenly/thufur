@@ -1,0 +1,17 @@
+[package]
+name = "thufur-x86"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+
+[dependencies]
+iced-x86 = { version = "1.22.0", default-features = false, features = ["std", "decoder", "instr_info"] }
+serde = { version = "1", features = ["derive"] }
+thufur-translator = { path = ".." }
+
+[dev-dependencies]
+iced-x86 = { version = "1.22.0", default-features = false, features = ["std", "decoder", "instr_info", "code_asm"] }
+
+[lints]
+workspace = true

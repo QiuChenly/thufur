@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The active local user may give a virtual machine a USB device or a TAP
+     device on one of the host's bridges without a password, as SPICE's USB
+     redirection allows; others may not, so polkit never shows the message. -->
+<policyconfig>
+  <vendor>Thufur</vendor>
+  <vendor_url>https://thufur.zhs.moe</vendor_url>
+  <icon_name>moe.zhs.thufur</icon_name>
+  <action id="moe.zhs.thufur.helper">
+    <description>Give a virtual machine a USB device or a bridged network</description>
+    <message>Thufur needs to open a device for a virtual machine</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@HELPER@</annotate>
+  </action>
+</policyconfig>

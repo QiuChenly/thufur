@@ -1,0 +1,18 @@
+[package]
+name = "thufur-svga-adapter"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+
+[dependencies]
+libc = "0.2.189"
+serde = { version = "1", features = ["derive"] }
+thufur-driver-protocol = { path = "../../driver/protocol" }
+thufur-svga-device = { path = "../device" }
+thufur-vmm = { path = "../../vmm" }
+thufur-vmm-protocol = { path = "../../vmm/protocol" }
+vm-memory = { version = "0.18.0", features = ["backend-mmap"] }
+
+[lints]
+workspace = true

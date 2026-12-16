@@ -1,0 +1,188 @@
+--- a/ArmVirtPkg/ArmVirtQemu.dsc
++++ b/ArmVirtPkg/ArmVirtQemu.dsc
+@@ -138,6 +138,7 @@
+ ################################################################################
+ 
+ [PcdsFeatureFlag.common]
++  gUefiOvmfPkgTokenSpaceGuid.PcdRemapFrameBufferWriteCombine|TRUE
+   gUefiOvmfPkgTokenSpaceGuid.PcdQemuBootOrderPciTranslation|TRUE
+   gUefiOvmfPkgTokenSpaceGuid.PcdQemuBootOrderMmioTranslation|TRUE
+ 
+@@ -557,6 +558,7 @@
+   # Video support
+   #
+   OvmfPkg/QemuRamfbDxe/QemuRamfbDxe.inf
++  OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf
+   OvmfPkg/VirtioGpuDxe/VirtioGpu.inf
+   OvmfPkg/PlatformDxe/Platform.inf
+ 
+--- a/ArmVirtPkg/ArmVirtQemuFvMain.fdf.inc
++++ b/ArmVirtPkg/ArmVirtQemuFvMain.fdf.inc
+@@ -168,6 +168,7 @@ READ_LOCK_STATUS   = TRUE
+   # Video support
+   #
+   INF OvmfPkg/QemuRamfbDxe/QemuRamfbDxe.inf
++  INF OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf
+   INF OvmfPkg/VirtioGpuDxe/VirtioGpu.inf
+   INF OvmfPkg/PlatformDxe/Platform.inf
+ 
+--- a/OvmfPkg/QemuVideoDxe/Driver.c
++++ b/OvmfPkg/QemuVideoDxe/Driver.c
+@@ -69,6 +69,18 @@ QEMU_VIDEO_CARD  gQemuVideoCardList[] = {
+     0x0405,
+     QEMU_VIDEO_VMWARE_SVGA,
+     L"QEMU VMWare SVGA"
++  },{
++    PCI_CLASS_DISPLAY_VGA,
++    0x15ad,
++    0x0406,
++    QEMU_VIDEO_VMWARE_SVGA3,
++    L"VMware SVGA3"
++  },{
++    PCI_CLASS_DISPLAY_VGA,
++    0x5448,
++    0x0406,
++    QEMU_VIDEO_VMWARE_SVGA3,
++    L"Thufur SVGA3"
+   },{
+     0     /* end of list */
+   }
+@@ -297,7 +309,8 @@ QemuVideoControllerDriverStart (
+   }
+ 
+   SupportedVgaIo &= (UINT64)(EFI_PCI_IO_ATTRIBUTE_VGA_IO | EFI_PCI_IO_ATTRIBUTE_VGA_IO_16);
+-  if ((SupportedVgaIo == 0) && IS_PCI_VGA (&Pci)) {
++  if ((SupportedVgaIo == 0) && IS_PCI_VGA (&Pci) &&
++      (Private->Variant != QEMU_VIDEO_VMWARE_SVGA3)) {
+     Status = EFI_UNSUPPORTED;
+     goto ClosePciIo;
+   }
+@@ -308,7 +321,8 @@ QemuVideoControllerDriverStart (
+   Status = Private->PciIo->Attributes (
+                              Private->PciIo,
+                              EfiPciIoAttributeOperationEnable,
+-                             EFI_PCI_DEVICE_ENABLE | EFI_PCI_IO_ATTRIBUTE_VGA_MEMORY | SupportedVgaIo,
++                             EFI_PCI_DEVICE_ENABLE | (Private->Variant == QEMU_VIDEO_VMWARE_SVGA3 ?
++                               0 : EFI_PCI_IO_ATTRIBUTE_VGA_MEMORY | SupportedVgaIo),
+                              NULL
+                              );
+   if (EFI_ERROR (Status)) {
+@@ -353,6 +367,10 @@ QemuVideoControllerDriverStart (
+     Private->FrameBufferVramBarIndex = PCI_BAR_IDX1;
+   }
+ 
++  if (Private->Variant == QEMU_VIDEO_VMWARE_SVGA3) {
++    Private->FrameBufferVramBarIndex = PCI_BAR_IDX2;
++  }
++
+   //
+   // Check if accessing the bochs interface works.
+   //
+@@ -421,6 +439,7 @@ QemuVideoControllerDriverStart (
+       break;
+     case QEMU_VIDEO_BOCHS_MMIO:
+     case QEMU_VIDEO_BOCHS:
++    case QEMU_VIDEO_VMWARE_SVGA3:
+       Status = QemuVideoBochsModeSetup (Private, IsQxl);
+       break;
+     default:
+--- a/OvmfPkg/QemuVideoDxe/Gop.c
++++ b/OvmfPkg/QemuVideoDxe/Gop.c
+@@ -205,6 +205,12 @@ Routine Description:
+     case QEMU_VIDEO_BOCHS:
+       InitializeBochsGraphicsMode (Private, ModeData);
+       break;
++    case QEMU_VIDEO_VMWARE_SVGA3:
++      Status = InitializeSvga3GraphicsMode (Private, ModeData);
++      if (EFI_ERROR (Status)) {
++        return Status;
++      }
++      break;
+     default:
+       ASSERT (FALSE);
+       return EFI_DEVICE_ERROR;
+--- a/OvmfPkg/QemuVideoDxe/Initialize.c
++++ b/OvmfPkg/QemuVideoDxe/Initialize.c
+@@ -202,6 +202,43 @@ QemuVideoCirrusModeSetup (
+ ///
+ /// Table of supported video modes
+ ///
++EFI_STATUS
++InitializeSvga3GraphicsMode (
++  QEMU_VIDEO_PRIVATE_DATA  *Private,
++  QEMU_VIDEO_MODE_DATA     *ModeData
++  )
++{
++  EFI_STATUS  Status;
++  UINT32      Index;
++  UINT32      Id = 0x90000003;
++  UINT32      Registers[][2] = {
++    { 0, 0x90000003 },
++    { 1, 0 },
++    { 2, ModeData->HorizontalResolution },
++    { 3, ModeData->VerticalResolution },
++    { 7, 32 },
++    { 32, 0 },
++    { 1, 1 }
++  };
++
++  for (Index = 0; Index < ARRAY_SIZE (Registers); Index++) {
++    Status = Private->PciIo->Mem.Write (
++                                  Private->PciIo, EfiPciIoWidthUint32,
++                                  PCI_BAR_IDX0, Registers[Index][0] * 4,
++                                  1, &Registers[Index][1]
++                                  );
++    if (EFI_ERROR (Status)) {
++      return Status;
++    }
++  }
++
++  Status = Private->PciIo->Mem.Read (
++                               Private->PciIo, EfiPciIoWidthUint32,
++                               PCI_BAR_IDX0, 0, 1, &Id
++                               );
++  return EFI_ERROR (Status) ? Status : Id == 0x90000003 ? EFI_SUCCESS : EFI_UNSUPPORTED;
++}
++
+ STATIC QEMU_VIDEO_BOCHS_MODES  QemuVideoBochsModes[] = {
+   { 640,  480  },
+   { 800,  480  },
+@@ -440,6 +477,15 @@ QemuVideoBochsModeSetup (
+         ));
+       return EFI_NOT_FOUND;
+     }
++  } else if (Private->Variant == QEMU_VIDEO_VMWARE_SVGA3) {
++    EFI_STATUS  Status;
++    Status = Private->PciIo->Mem.Read (
++                                  Private->PciIo, EfiPciIoWidthUint32,
++                                  PCI_BAR_IDX0, 15 * 4, 1, &AvailableFbSize
++                                  );
++    if (EFI_ERROR (Status)) {
++      return Status;
++    }
+   } else {
+     AvailableFbSize  = BochsRead (Private, VBE_DISPI_INDEX_VIDEO_MEMORY_64K);
+     AvailableFbSize *= SIZE_64KB;
+--- a/OvmfPkg/QemuVideoDxe/Qemu.h
++++ b/OvmfPkg/QemuVideoDxe/Qemu.h
+@@ -86,6 +86,7 @@ typedef enum {
+   QEMU_VIDEO_BOCHS,
+   QEMU_VIDEO_BOCHS_MMIO,
+   QEMU_VIDEO_VMWARE_SVGA,
++  QEMU_VIDEO_VMWARE_SVGA3,
+ } QEMU_VIDEO_VARIANT;
+ 
+ typedef struct {
+@@ -411,6 +412,12 @@ InitializeCirrusGraphicsMode (
+   QEMU_VIDEO_CIRRUS_MODES  *ModeData
+   );
+ 
++EFI_STATUS
++InitializeSvga3GraphicsMode (
++  QEMU_VIDEO_PRIVATE_DATA  *Private,
++  QEMU_VIDEO_MODE_DATA     *ModeData
++  );
++
+ VOID
+ InitializeBochsGraphicsMode (
+   QEMU_VIDEO_PRIVATE_DATA  *Private,

@@ -1,0 +1,33 @@
+[package]
+name = "thufur-mcp"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+
+[dependencies]
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
+libc = "0.2"
+rustix = { version = "1.1.5", features = ["net", "process"] }
+serde_json = "1"
+thufur-vmm-protocol = { path = "../vmm/protocol" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = { version = "0.6.2", default-features = false, features = ["std"] }
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "NSRunningApplication",
+    "NSWorkspace",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSError",
+    "NSString",
+    "NSURL",
+    "NSUserDefaults",
+] }
+
+[lints]
+workspace = true

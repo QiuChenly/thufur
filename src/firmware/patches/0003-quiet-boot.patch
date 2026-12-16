@@ -1,0 +1,53 @@
+--- a/OvmfPkg/Library/PlatformBmPrintScLib/StatusCodeHandler.c
++++ b/OvmfPkg/Library/PlatformBmPrintScLib/StatusCodeHandler.c
+@@ -93,12 +93,9 @@ HandleStatusCode (
+   CHAR16                        *DevPathString;
+ 
+   //
+-  // Ignore all status codes that are irrelevant for LoadImage() and
+-  // StartImage() preparations and return codes.
++  // Keep normal boot progress off the console; retain failure reports.
+   //
+-  if ((Value != mLoadPrep) && (Value != mLoadFail) &&
+-      (Value != mStartPrep) && (Value != mStartFail))
+-  {
++  if ((Value != mLoadFail) && (Value != mStartFail)) {
+     return EFI_SUCCESS;
+   }
+ 
+--- a/OvmfPkg/Library/PlatformBootManagerLibLight/PlatformBm.c
++++ b/OvmfPkg/Library/PlatformBootManagerLibLight/PlatformBm.c
+@@ -1251,31 +1251,8 @@ PlatformBootManagerWaitCallback (
+   UINT16  TimeoutRemain
+   )
+ {
+-  EFI_GRAPHICS_OUTPUT_BLT_PIXEL_UNION  Black;
+-  EFI_GRAPHICS_OUTPUT_BLT_PIXEL_UNION  White;
+-  UINT16                               TimeoutInitial;
+-
+-  TimeoutInitial = PcdGet16 (PcdPlatformBootTimeOut);
+-
+-  //
+-  // If PcdPlatformBootTimeOut is set to zero, then we consider
+-  // that no progress update should be enacted.
+-  //
+-  if (TimeoutInitial == 0) {
+-    return;
+-  }
+-
+-  Black.Raw = 0x00000000;
+-  White.Raw = 0x00FFFFFF;
+-
+-  BootLogoUpdateProgress (
+-    White.Pixel,
+-    Black.Pixel,
+-    L"Start boot option",
+-    White.Pixel,
+-    (TimeoutInitial - TimeoutRemain) * 100 / TimeoutInitial,
+-    0
+-    );
++  // Preserve the boot-menu timeout without drawing progress over the logo.
++  (VOID)TimeoutRemain;
+ }
+ 
+ /**

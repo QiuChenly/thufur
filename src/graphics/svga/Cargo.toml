@@ -1,0 +1,17 @@
+[package]
+name = "thufur-svga"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+thufur-driver-protocol = { path = "../../driver/protocol" }
+thufur-shader = { path = "../shader", default-features = false }
+zerocopy = { version = "0.8.63", features = ["derive"] }
+
+[lints]
+workspace = true

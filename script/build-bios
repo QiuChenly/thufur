@@ -1,0 +1,91 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Build pinned SeaBIOS and SeaVGABIOS for the x86 machines.
+set -eu
+jobs=4
+container=false
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+    --jobs)
+        jobs=$2
+        shift 2
+        ;;
+    --container)
+        container=true
+        shift
+        ;;
+    *)
+        echo "Usage: $0 [--jobs count]" >&2
+        exit 64
+        ;;
+    esac
+done
+
+# The configurations are in src/firmware/seabios.
+source_url=https://review.coreboot.org/seabios.git
+source_version=rel-1.17.0
+source_commit=b52ca86e094d19b58e2304417787e96b940e39c6
+
+if "$container"; then
+    # The build writes its version file into the tree it runs in.
+    cp -a /upstream /source
+    # The version a release tarball names, since the container has no git.
+    printf '%s\n' "$SOURCE_VERSION" >/source/.version
+    for build in seabios-256k:bios-x86.bin:bios.bin vga-vmware:vgabios-x86.bin:vgabios.bin; do
+        name=${build%%:*}
+        rest=${build#*:}
+        mkdir -p "/work/$name"
+        cp "/overlay/seabios/config.$name" "/work/$name/.config"
+        make -C /source KCONFIG_CONFIG="/work/$name/.config" OUT="/work/$name/" \
+            CROSS_PREFIX=x86_64-linux-gnu- PYTHON=python3 EXTRAVERSION=-thufur oldnoconfig
+        make -C /source -j"$jobs" KCONFIG_CONFIG="/work/$name/.config" OUT="/work/$name/" \
+            CROSS_PREFIX=x86_64-linux-gnu- PYTHON=python3 EXTRAVERSION=-thufur all
+        cp "/work/$name/${rest#*:}" "/out/${rest%%:*}"
+    done
+    # The notices of the tree that was built, naming the files they describe.
+    version() {
+        sed -n 's/^#define BUILD_VERSION "\(.*\)"$/\1/p' "$1"
+    }
+    {
+        printf 'SeaBIOS %s and SeaVGABIOS %s, built unmodified from %s at commit %s (%s), where the source is available, with the configurations in src/firmware/seabios.\n' \
+            "$(version /work/seabios-256k/autoversion.h)" "$(version /work/vga-vmware/autovgaversion.h)" \
+            "$SOURCE_URL" "$SOURCE_COMMIT" "$SOURCE_VERSION"
+        for text in COPYING.LESSER COPYING; do
+            printf '\n==> %s <==\n\n' "$text"
+            cat "/source/$text"
+        done
+    } >/out/seabios-licenses.txt
+    (cd /out && sha256sum bios-x86.bin vgabios-x86.bin) >/out/seabios-licenses.sha256
+    exit
+fi
+
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+output=$project_root/.build/firmware
+source=$project_root/.build/seabios/source
+digest=$({
+    printf '%s\n' "$source_commit"
+    shasum -a 256 script/build-bios script/firmware-container
+    find src/firmware/seabios -type f | LC_ALL=C sort |
+        while IFS= read -r file; do shasum -a 256 "$file"; done
+} | shasum -a 256 | awk '{print $1}')
+if [ ! -f "$output/bios.sha256" ] || [ "$(cat "$output/bios.sha256")" != "$digest" ] ||
+    [ ! -f "$output/bios-x86.bin" ] || [ ! -f "$output/vgabios-x86.bin" ] ||
+    [ ! -f "$output/seabios-licenses.txt" ] || [ ! -f "$output/seabios-licenses.sha256" ]; then
+    if [ ! -d "$source/.git" ]; then
+        mkdir -p "$(dirname "$source")"
+        git clone --quiet "$source_url" "$source"
+    fi
+    git -C "$source" remote set-url origin "$source_url"
+    git -C "$source" checkout --quiet "$source_commit"
+    # The notices call the build unmodified.
+    if [ -n "$(git -C "$source" status --porcelain)" ]; then
+        echo "$source has local changes" >&2
+        exit 65
+    fi
+    script/firmware-container build-bios "python3 build-essential gcc-x86-64-linux-gnu" "--jobs $jobs" \
+        -e SOURCE_URL="$source_url" -e SOURCE_VERSION="$source_version" -e SOURCE_COMMIT="$source_commit" \
+        -v "$source:/upstream:ro"
+    printf '%s\n' "$digest" >"$output/bios.sha256"
+fi
+printf '%s\n' "$output"

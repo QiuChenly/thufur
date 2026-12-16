@@ -1,0 +1,89 @@
+[package]
+name = "thufur"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+
+[dependencies]
+clap = { version = "4", features = ["derive", "string"] }
+clap_complete = "4"
+libc = "0.2"
+rustix = { version = "1.1.5", features = ["fs", "process", "termios"] }
+serde_json = "1"
+thufur-config = { path = "../config" }
+thufur-desktop = { path = "../guest/desktop" }
+thufur-guest = { path = "../guest/session" }
+thufur-mcp = { path = "../mcp" }
+thufur-network = { path = "../network" }
+thufur-svga = { path = "../graphics/svga" }
+thufur-svga-adapter = { path = "../graphics/adapter" }
+thufur-vmm = { path = "../vmm" }
+thufur-vmm-protocol = { path = "../vmm/protocol" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = { version = "0.6.2", default-features = false, features = ["std"] }
+dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "objc2-core-foundation",
+    "objc2-core-graphics",
+    "objc2-quartz-core",
+    "NSApplication",
+    "NSColor",
+    "NSCursor",
+    "NSEvent",
+    "NSGraphics",
+    "NSGraphicsContext",
+    "NSImage",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSScreen",
+    "NSTrackingArea",
+    "NSView",
+    "NSWindow",
+] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CFCGTypes",
+    "CFData",
+] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CGColor",
+    "CGColorSpace",
+    "CGDataProvider",
+    "CGDirectDisplay",
+    "CGImage",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSDictionary",
+    "NSGeometry",
+    "NSNotification",
+    "NSObject",
+    "NSString",
+    "NSValue",
+] }
+objc2-io-surface = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "objc2",
+    "objc2-core-foundation",
+    "IOSurfaceRef",
+] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    "objc2-core-graphics",
+    "CALayer",
+    "CATransaction",
+] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+softbuffer = { version = "0.4", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"] }
+winit = "0.30"
+
+[lints]
+workspace = true

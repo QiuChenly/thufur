@@ -1,0 +1,57 @@
+#!/bin/sh
+# Use lowercase names as Linux reads them from ISO 9660. Rock Ridge keeps
+# autorun.sh executable so GNOME can offer to run it.
+set -eu
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+driver=.build/driver
+image=.build/tools/image
+iso=".build/tools/Thufur Tools.iso"
+common="thufur.inf thufur-umd32.dll test.cer"
+arm64="$common thufur-net.inf thufur.cat thufur-kmd.sys thufur-net.sys thufur-umd.dll"
+x64="$common thufur-x64.cat thufur-kmd-x64.sys thufur-umd-x64.dll"
+# The Windows agents are this build's version, built and signed alone, so
+# the drivers and their catalog stay as the driver build left them.
+script/build-driver --agents-only
+for file in $arm64 $x64; do
+    if [ ! -f "$driver/package/$file" ]; then
+        echo "Missing $driver/package/$file; make the catalog as src/driver/README.md describes." >&2
+        exit 66
+    fi
+done
+rm -rf "$image"
+mkdir -p "$image/windows/arm64/drivers" "$image/windows/x64/drivers"
+cp "$driver/agent/x86/thufur-agent.exe" "$image/setup.exe"
+cp "$driver/agent/x64/thufur-agent.exe" "$image/windows/x64/"
+cp "$driver/agent/arm64/thufur-agent.exe" "$image/windows/arm64/"
+for file in $arm64; do
+    cp "$driver/package/$file" "$image/windows/arm64/drivers/"
+done
+for file in $x64; do
+    cp "$driver/package/$file" "$image/windows/x64/drivers/"
+done
+for arch in aarch64 x86_64; do
+    cargo build --offline --locked --profile agent -p thufur-agent --target "$arch-unknown-linux-musl"
+    mkdir -p "$image/linux/$arch"
+    cp "target/$arch-unknown-linux-musl/agent/thufur-agent" "$image/linux/$arch/"
+done
+# install.sh says its messages in the agent's languages, from the agent's
+# strings: each becomes a case of its say function.
+strings=src/guest/agent/Localizable.xcstrings
+messages=$image/messages
+: >"$messages"
+for key in $(sed -n 's/^ *say \([A-Za-z]*\).*/\1/p' src/guest/agent/install.sh | sort -u); do
+    for language in en zh-Hans zh-Hant ja; do
+        value=$(plutil -extract "strings.$key.localizations.$language.stringUnit.value" raw -o - "$strings")
+        value=$(printf '%s' "$value" | sed -e 's/%@/%s/g' -e "s/'/'\\\\''/g")
+        printf "    %s.%s) format='%s' ;;\n" "$language" "$key" "$value" >>"$messages"
+    done
+done
+sed -e "/^    # Messages\$/r $messages" -e '/^    # Messages$/d' src/guest/agent/install.sh >"$image/install.sh"
+rm "$messages"
+cp src/guest/agent/autorun.sh "$image/"
+chmod 755 "$image/install.sh" "$image/autorun.sh"
+script/generate-licenses --tools "$image/licenses.txt"
+rm -f "$iso"
+hdiutil makehybrid -quiet -iso -joliet -default-volume-name "Thufur Tools" -o "$iso" "$image"
+echo "$iso"

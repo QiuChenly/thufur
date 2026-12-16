@@ -1,0 +1,22 @@
+[package]
+name = "thufur-shader"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+
+[features]
+default = ["spirv"]
+spirv = ["dep:rspirv"]
+
+[dependencies]
+rspirv = { version = "0.13.0", optional = true }
+thufur-driver-protocol = { path = "../../driver/protocol" }
+zerocopy = { version = "0.8.63", features = ["derive"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rspirv = "0.13.0"
+thufur-dxil = { path = "../../driver/dxil" }

@@ -1,0 +1,877 @@
+# Simplified Chinese translation of Thufur.
+
+msgid ""
+msgstr ""
+"Project-Id-Version: thufur\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Unable to Open Library"
+msgstr "无法打开资源库"
+
+msgid "_Quit"
+msgstr "退出"
+
+msgid "The data folder is unknown."
+msgstr "找不到数据文件夹。"
+
+msgid "The app’s folder is unknown."
+msgstr "找不到应用所在的文件夹。"
+
+msgid "The app’s firmware is missing."
+msgstr "应用的固件缺失。"
+
+
+msgid "No Virtual Machines"
+msgstr "没有虚拟机"
+
+msgid "_Open…"
+msgstr "打开…"
+
+msgid "Stopped"
+msgstr "已关机"
+
+msgid "Starting…"
+msgstr "正在启动…"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "Paused"
+msgstr "已暂停"
+
+msgid "Saving…"
+msgstr "正在保存…"
+
+msgid "Saved"
+msgstr "已保存"
+
+msgid "Shutting Down…"
+msgstr "正在关机…"
+
+msgid "Open Virtual Machine"
+msgstr "打开虚拟机"
+
+msgid "Pausing…"
+msgstr "正在暂停…"
+
+msgid "Resuming…"
+msgstr "正在继续…"
+
+msgid "Moving to Trash…"
+msgstr "正在移至回收站…"
+
+msgid "Copying…"
+msgstr "正在复制…"
+
+msgid "Moving…"
+msgstr "正在移动…"
+
+msgid "Other"
+msgstr "其他"
+
+msgid "Bridged"
+msgstr "桥接"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Unavailable"
+msgstr "不可用"
+
+msgid "Try Again"
+msgstr "重试"
+
+msgid "Session"
+msgstr "会话"
+
+msgid "Operating System"
+msgstr "操作系统"
+
+msgid "Host Name"
+msgstr "主机名"
+
+msgid "IP Address"
+msgstr "IP 地址"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Hardware"
+msgstr "硬件"
+
+msgid "CPU"
+msgstr "处理器"
+
+msgid "{count} ({architecture})"
+msgstr "{count}（{architecture}）"
+
+msgid "Memory"
+msgstr "内存"
+
+msgid "Network"
+msgstr "网络"
+
+msgid "Storage"
+msgstr "存储"
+
+msgid "Location"
+msgstr "位置"
+
+msgid "Disk"
+msgstr "磁盘"
+
+msgid "CD/DVD"
+msgstr "CD/DVD"
+
+msgid "Floppy Disk"
+msgstr "软盘"
+
+msgid "USB Devices"
+msgstr "USB 设备"
+
+msgid "Ports"
+msgstr "端口"
+
+msgid "Virtual Machine {port}"
+msgstr "虚拟机 {port}"
+
+msgid "Search"
+msgstr "搜索"
+
+msgid "Search for a virtual machine…"
+msgstr "搜索虚拟机…"
+
+msgid "Main Menu"
+msgstr "主菜单"
+
+msgid "_About Thufur"
+msgstr "关于 Thufur"
+
+msgid "Unable to Complete the Action"
+msgstr "无法完成操作"
+
+msgid "_Close"
+msgstr "关闭"
+
+msgid "_Cancel"
+msgstr "取消"
+
+msgid "Force Shut Down “{name}”?"
+msgstr "要将“{name}”强制关机吗？"
+
+msgid "Unsaved changes may be lost."
+msgstr "未保存的更改可能会丢失。"
+
+msgid "_Force Shut Down"
+msgstr "强制关机"
+
+msgid "Reset “{name}”?"
+msgstr "要复位“{name}”吗？"
+
+msgid "_Reset"
+msgstr "复位"
+
+msgid "Discard the Saved State of “{name}”?"
+msgstr "要丢弃“{name}”保存的状态吗？"
+
+msgid "The virtual machine will start from its disk next time."
+msgstr "虚拟机下次将从磁盘启动。"
+
+msgid "_Discard"
+msgstr "丢弃"
+
+msgid "Move “{name}” to Trash?"
+msgstr "要将“{name}”移至回收站吗？"
+
+msgid "The virtual machine and its files will be moved to the trash."
+msgstr "虚拟机及其文件将被移至回收站。"
+
+msgid "_Move to Trash"
+msgstr "移至回收站"
+
+msgid "“{name}” Matches an Unavailable Virtual Machine"
+msgstr "“{name}”与一台不可用的虚拟机相同"
+
+msgid "If you moved the virtual machine here, replace the unavailable one. If this is a copy, keep both. The copy gets an identity of its own."
+msgstr "如果虚拟机是移到这里的，请替换不可用的那台。如果这是副本，请保留两者，副本会获得自己的身份。"
+
+msgid "_Keep Both"
+msgstr "保留两者"
+
+msgid "_Replace"
+msgstr "替换"
+
+msgid "_Move"
+msgstr "移动"
+
+msgid "{name} (copy)"
+msgstr "{name}（副本）"
+
+msgid "Thufur"
+msgstr "Thufur"
+
+msgid "Run other operating systems in virtual machines"
+msgstr "在虚拟机中运行其他操作系统"
+
+msgid "virtual machine;vm;emulator;windows;linux;"
+msgstr "virtual machine;vm;emulator;windows;linux;虚拟机;模拟器;"
+
+msgid "Thufur runs other operating systems, old and new, each in a window beside your apps."
+msgstr "Thufur 可运行新旧各种操作系统，每个都在你的应用旁的窗口中运行。"
+
+msgid "Add Virtual Machine"
+msgstr "添加虚拟机"
+
+msgid "More"
+msgstr "更多"
+
+msgid "No Results Found"
+msgstr "未找到结果"
+
+msgid "Try a different search."
+msgstr "尝试不同的搜索。"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "_New Virtual Machine…"
+msgstr "新建虚拟机…"
+
+msgid "_Create"
+msgstr "创建"
+
+msgid "_Save"
+msgstr "保存"
+
+msgid "Quick Setup"
+msgstr "快速设置"
+
+msgid "New Virtual Machine"
+msgstr "新建虚拟机"
+
+msgid "General"
+msgstr "常规"
+
+msgid "Integration"
+msgstr "集成"
+
+msgid "Requires Thufur Tools or compatible tools in the virtual machine."
+msgstr "需要在虚拟机中安装 Thufur 工具或兼容的工具。"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Device Type"
+msgstr "设备类型"
+
+msgid "Creates a local account during installation, with no network connection or online account needed. Not available for older versions of Windows."
+msgstr "安装时自动创建本地账户，无需联网或登录在线账户。不适用于较旧版本的 Windows。"
+
+msgid "Available when installing on a new disk."
+msgstr "仅在新磁盘上安装时可用。"
+
+msgid "Automatic Setup"
+msgstr "自动设置"
+
+msgid "Account Name"
+msgstr "账户名称"
+
+msgid "Use an account name of 1–20 characters without \" / \\ [ ] : ; | = , + * ? < > @, other than Administrator or Guest."
+msgstr "请使用 1–20 个字符的账户名称，不含 \" / \\ [ ] : ; | = , + * ? < > @，且不能是 Administrator 或 Guest。"
+
+msgid "Password (Optional)"
+msgstr "密码（可选）"
+
+msgid "Architecture"
+msgstr "架构"
+
+msgid "Chipset"
+msgstr "芯片组"
+
+msgid "Secure Boot"
+msgstr "安全启动"
+
+msgid "When turned off, the virtual machine won’t have a display."
+msgstr "关闭后，虚拟机将没有显示器。"
+
+msgid "Display Adapter"
+msgstr "显示适配器"
+
+msgid "Automatic"
+msgstr "自动"
+
+msgid "Graphics Memory"
+msgstr "显存"
+
+msgid "Adapter Identity"
+msgstr "适配器标识"
+
+msgid "Audio"
+msgstr "音频"
+
+msgid "Sound Card"
+msgstr "声卡"
+
+msgid "Microphone"
+msgstr "麦克风"
+
+msgid "The microphone turns on only while the virtual machine records."
+msgstr "虚拟机录音时才会打开麦克风。"
+
+msgid "Memory (MiB)"
+msgstr "内存（MiB）"
+
+msgid "Creating…"
+msgstr "正在创建…"
+
+msgid "Unable to Create the Virtual Machine"
+msgstr "无法创建虚拟机"
+
+msgid "Unable to Save the Settings"
+msgstr "无法保存设置"
+
+msgid "This virtual machine’s architecture differs from this computer’s, so it is emulated and runs more slowly."
+msgstr "虚拟机的架构与这台计算机不同，将通过模拟运行，速度较慢。"
+
+msgid "Off"
+msgstr "关闭"
+
+msgid "Both Directions"
+msgstr "双向"
+
+msgid "This Computer to Virtual Machine"
+msgstr "从本机到虚拟机"
+
+msgid "Virtual Machine to This Computer"
+msgstr "从虚拟机到本机"
+
+msgid "All-Touch ({size})"
+msgstr "全触屏（{size}）"
+
+msgid "Keyboard ({size})"
+msgstr "键盘（{size}）"
+
+msgid "Classic ({size})"
+msgstr "Classic（{size}）"
+
+msgid "Create a virtual machine, or drop one into this window to open it."
+msgstr "创建虚拟机，或将虚拟机拖放到此窗口中以打开它。"
+
+msgid "Choose an installation image, and Thufur does the rest."
+msgstr "选择安装映像，其余由 Thufur 完成。"
+
+msgid "Custom Setup"
+msgstr "自定义设置"
+
+msgid "Choose the hardware, storage, and devices yourself."
+msgstr "自行选择硬件、存储和设备。"
+
+msgid "Installation Images"
+msgstr "安装映像"
+
+msgid "All Files"
+msgstr "所有文件"
+
+msgid "Use Custom Setup to create a virtual machine for this operating system."
+msgstr "请使用“自定义设置”为此操作系统创建虚拟机。"
+
+msgid "Disk Size (GiB)"
+msgstr "磁盘大小（GiB）"
+
+msgid "Boot Order"
+msgstr "启动顺序"
+
+msgid "The virtual machine starts from the first of these it can."
+msgstr "虚拟机将从其中第一个可启动的项目启动。"
+
+msgid "Add"
+msgstr "添加"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Remove “{name}”?"
+msgstr "要移除“{name}”吗？"
+
+msgid "It will be moved to the trash when you save."
+msgstr "保存后，它将被移到回收站。"
+
+msgid "_Remove"
+msgstr "移除"
+
+msgid "Size (GiB)"
+msgstr "大小（GiB）"
+
+msgid "Used Space"
+msgstr "已用空间"
+
+msgid "New Disk"
+msgstr "新建磁盘"
+
+msgid "Change Size"
+msgstr "更改大小"
+
+msgid "Disk and Disc Images"
+msgstr "磁盘和光盘映像"
+
+msgid "Import"
+msgstr "导入"
+
+msgid "_Import"
+msgstr "导入"
+
+msgid "Import “{name}” as a floppy disk or as a disk?"
+msgstr "将“{name}”作为软盘还是磁盘导入？"
+
+msgid "Its size is that of a floppy disk, so it may be either."
+msgstr "它的大小与软盘相同，可能是软盘，也可能是磁盘。"
+
+msgid "_Disk"
+msgstr "磁盘"
+
+msgid "_Floppy Disk"
+msgstr "软盘"
+
+msgid "This chipset supports up to {count} disks."
+msgstr "此芯片组最多支持 {count} 块磁盘。"
+
+msgid "Network Adapter"
+msgstr "网络适配器"
+
+msgid "Network Mode"
+msgstr "网络模式"
+
+msgid "Network Interface"
+msgstr "网络接口"
+
+msgid "The virtual machine joins this computer’s network as a separate device."
+msgstr "虚拟机作为独立设备加入这台计算机所在的网络。"
+
+msgid "Connections to these ports of this computer reach the virtual machine."
+msgstr "连接到这台计算机的这些端口时，将转到虚拟机。"
+
+msgid "Add Port"
+msgstr "添加端口"
+
+msgid "Protocol"
+msgstr "协议"
+
+msgid "Port on This Computer"
+msgstr "本机端口"
+
+msgid "Virtual Machine Port"
+msgstr "虚拟机端口"
+
+msgid "_Add"
+msgstr "添加"
+
+msgid "Edit Port"
+msgstr "编辑端口"
+
+msgid "Desktop"
+msgstr "桌面"
+
+msgid "Copied content crosses only while the virtual machine’s window is active."
+msgstr "仅在虚拟机窗口处于活动状态时传递复制的内容。"
+
+msgid "Automatically Adjust Resolution"
+msgstr "自动调整分辨率"
+
+msgid "Clipboard"
+msgstr "剪贴板"
+
+msgid "The items you choose appear in the Thufur folder in the virtual machine."
+msgstr "选择的项目会出现在虚拟机的 Thufur 文件夹中。"
+
+msgid "File Sharing"
+msgstr "文件共享"
+
+msgid "Add Folder…"
+msgstr "添加文件夹…"
+
+msgid "Automation"
+msgstr "自动化"
+
+msgid "Allow Commands"
+msgstr "允许运行命令"
+
+msgid "Lets the command line and agents connected to Thufur run programs in the virtual machine as its signed-in user."
+msgstr "允许命令行和连接到 Thufur 的代理以虚拟机中已登录用户的身份运行程序。"
+
+msgid "Read Only"
+msgstr "只读"
+
+msgid "Read & Write"
+msgstr "读写"
+
+msgid "_Start"
+msgstr "启动"
+
+msgid "_Restore"
+msgstr "恢复"
+
+msgid "_Discard Saved State…"
+msgstr "丢弃保存的状态…"
+
+msgid "_Open"
+msgstr "打开"
+
+msgid "_Pause"
+msgstr "暂停"
+
+msgid "Res_ume"
+msgstr "继续"
+
+msgid "_Save State"
+msgstr "保存状态"
+
+msgid "Shut _Down"
+msgstr "关机"
+
+
+
+msgid "Settin_gs"
+msgstr "设置"
+
+msgid "Show in _Files"
+msgstr "在文件管理器中显示"
+
+msgid "Dupl_icate"
+msgstr "创建副本"
+
+msgid "_Move to…"
+msgstr "移动到…"
+
+msgid "Move to _Trash"
+msgstr "移至回收站"
+
+msgid "Move to _Library"
+msgstr "移到资源库"
+
+msgid "Remove from Li_brary"
+msgstr "从资源库中移除"
+
+msgid "_New Disk…"
+msgstr "新建磁盘…"
+
+msgid "_Import…"
+msgstr "导入…"
+
+msgid "Change _Size…"
+msgstr "更改大小…"
+
+msgid "Move _Up"
+msgstr "上移"
+
+msgid "Move _Down"
+msgstr "下移"
+
+msgid "New Disk ({size})"
+msgstr "新磁盘（{size}）"
+
+msgid "Disk ({size})"
+msgstr "磁盘（{size}）"
+
+msgid "Imported from “{name}”"
+msgstr "从“{name}”导入"
+
+
+
+msgid "Add Folder"
+msgstr "添加文件夹"
+
+msgid "Select Move Destination"
+msgstr "选择移动的目标位置"
+
+msgid "Quit Thufur?"
+msgstr "退出 Thufur？"
+
+msgid "Save the state or shut down running virtual machines."
+msgstr "保存状态或关闭正在运行的虚拟机。"
+
+msgid "Shut _Down and Quit"
+msgstr "关机并退出"
+
+msgid "_Save State and Quit"
+msgstr "保存状态并退出"
+
+msgid "Floppy Images"
+msgstr "软盘映像"
+
+msgid "Disc Images"
+msgstr "光盘映像"
+
+msgid "Insert Floppy Image"
+msgstr "插入软盘映像"
+
+msgid "Insert Disc Image"
+msgstr "插入光盘映像"
+
+msgid "_Insert"
+msgstr "插入"
+
+msgid "_Insert Floppy Image…"
+msgstr "插入软盘映像…"
+
+msgid "_Insert Disc Image…"
+msgstr "插入光盘映像…"
+
+msgid "_Eject"
+msgstr "弹出"
+
+msgid "_Floppy Drive"
+msgstr "软盘驱动器"
+
+msgid "_Optical Drive"
+msgstr "光盘驱动器"
+
+msgid "Press Ctrl+Alt+R to release the pointer"
+msgstr "按下 Ctrl+Alt+R 键释放指针"
+
+msgid "Search logs…"
+msgstr "搜索日志…"
+
+msgid "_Export…"
+msgstr "导出…"
+
+msgid "_Clear…"
+msgstr "清除…"
+
+msgid "Logs"
+msgstr "日志"
+
+msgid "No Selection"
+msgstr "未选择"
+
+msgid "No Logs"
+msgstr "无日志"
+
+msgid "{count} times"
+msgstr "{count} 次"
+
+msgid "JSON Lines"
+msgstr "JSON Lines"
+
+msgid "Export Logs"
+msgstr "导出日志"
+
+msgid "_Export"
+msgstr "导出"
+
+msgid "Clear Logs?"
+msgstr "要清除日志吗？"
+
+msgid "The records can’t be recovered."
+msgstr "日志清除后无法恢复。"
+
+msgid "_Clear"
+msgstr "清除"
+
+msgid "_Logs"
+msgstr "日志"
+
+msgid "Show _Logs"
+msgstr "显示日志"
+
+msgid "Start"
+msgstr "启动"
+
+msgid "Restore"
+msgstr "恢复"
+
+msgid "Resume"
+msgstr "继续"
+
+msgid "Open"
+msgstr "打开"
+
+msgid "“{name}”"
+msgstr "“{name}”"
+
+msgid "Agent"
+msgstr "智能体"
+
+msgid "Used by {agent}"
+msgstr "{agent}正在使用"
+
+msgid "{agent} started this virtual machine in the background."
+msgstr "{agent}在后台启动了这台虚拟机。"
+
+msgid "Use Physical Resolution"
+msgstr "使用物理分辨率"
+
+msgid "Give virtual machines the display’s pixels rather than its scaled size"
+msgstr "为虚拟机提供显示器的实际像素，而非缩放后的尺寸"
+
+msgid "Smooth Scaling"
+msgstr "平滑缩放"
+
+msgid "Scaling"
+msgstr "缩放"
+
+msgid "Display"
+msgstr "显示"
+
+msgid "Always"
+msgstr "始终"
+
+msgid "While Thufur Is Open"
+msgstr "Thufur 打开时"
+
+msgid "Never"
+msgstr "永不"
+
+msgid "Allow External Agents"
+msgstr "允许外部智能体"
+
+msgid "Model Context Protocol"
+msgstr "模型上下文协议"
+
+msgid "Control whether external agents can use Thufur through MCP."
+msgstr "控制是否允许外部智能体通过 MCP 使用 Thufur。"
+
+msgid "Connected Agents"
+msgstr "已连接的智能体"
+
+msgid "_Copy Setup Prompt"
+msgstr "拷贝设置提示"
+
+msgid "Connect an Agent"
+msgstr "连接智能体"
+
+msgid "Paste the setup prompt into your agent to connect it."
+msgstr "将设置提示粘贴到智能体中即可完成连接。"
+
+msgid "Copied"
+msgstr "已拷贝"
+
+msgid "Intelligence"
+msgstr "智能"
+
+msgid "_Disconnect"
+msgstr "断开连接"
+
+msgid "_Preferences"
+msgstr "首选项"
+
+msgid "_Enable"
+msgstr "启用"
+
+msgid "_Edit…"
+msgstr "编辑…"
+
+msgid "_File Sharing"
+msgstr "文件共享"
+
+msgid "This feature isn’t supported by the virtual machine’s operating system."
+msgstr "虚拟机的操作系统不支持此功能。"
+
+msgid "Install Thufur _Tools"
+msgstr "安装 Thufur 工具"
+
+msgid "Update Thufur _Tools"
+msgstr "更新 Thufur 工具"
+
+msgid "Install Thufur Tools?"
+msgstr "要安装 Thufur 工具吗？"
+
+msgid "Thufur Tools work in Windows 8.1 or later and in Linux."
+msgstr "Thufur 工具适用于 Windows 8.1 或更高版本以及 Linux。"
+
+msgid "_Continue"
+msgstr "继续"
+
+msgid "Thufur Tools need to be updated"
+msgstr "Thufur 工具需要更新"
+
+msgid "_Power"
+msgstr "电源"
+
+msgid "_Fullscreen"
+msgstr "全屏"
+
+msgid "_View"
+msgstr "视图"
+
+msgid "_Simulate"
+msgstr "模拟"
+
+msgid "_Sensors…"
+msgstr "传感器…"
+
+msgid "Sensors"
+msgstr "传感器"
+
+msgid "Ambient Light"
+msgstr "环境光"
+
+msgid "Temperature"
+msgstr "温度"
+
+msgid "Pressure"
+msgstr "气压"
+
+msgid "Altitude"
+msgstr "海拔"
+
+msgid "Object Nearby"
+msgstr "物体靠近"
+
+msgid "Face Detected"
+msgstr "检测到人脸"
+
+msgid "In Holster"
+msgstr "放入保护套"
+
+msgid "Orientation"
+msgstr "方向"
+
+msgid "Pitch"
+msgstr "前后"
+
+msgid "Roll"
+msgstr "左右"
+
+msgid "Yaw"
+msgstr "旋转"
+
+msgctxt "sensors"
+msgid "_Reset"
+msgstr "还原"
+
+msgid "Volume Down"
+msgstr "调低音量"
+
+msgid "Volume Up"
+msgstr "调高音量"
+
+msgid "Play/Pause"
+msgstr "播放/暂停"
+
+msgid "Home"
+msgstr "主屏幕"
+
+msgid "Back"
+msgstr "返回"
+
+msgid "Menu"
+msgstr "菜单"
+
+msgid "_Disks"
+msgstr "磁盘"
+
+msgid "Licenses"
+msgstr "许可证"
+
+msgid "_USB Devices"
+msgstr "USB 设备"
+
+msgid "No USB Devices"
+msgstr "没有 USB 设备"
+
+msgid "USB Device {vendor}:{product}"
+msgstr "USB 设备 {vendor}:{product}"

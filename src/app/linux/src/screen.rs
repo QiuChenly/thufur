@@ -1,0 +1,287 @@
+//! A machine's picture: each head's frame where the guest places it on its
+//! desktop, the desktop fitted into the widget and centered, and the guest's
+//! pointer as the widget's cursor. A frame's texture wraps the lease's own
+//! memory, so the lease goes back to the machine once GTK lets the texture go.
+use gtk::{gdk, glib, graphene, gsk, prelude::*, subclass::prelude::*};
+use std::{
+    cell::{Cell, RefCell},
+    sync::Arc,
+};
+use thufur_manager::display::{Frame, Pointer, Snapshot};
+
+struct FrameLease(Arc<Frame>);
+
+impl AsRef<[u8]> for FrameLease {
+    fn as_ref(&self) -> &[u8] {
+        self.0.pixels()
+    }
+}
+
+struct PointerImage(Arc<Pointer>);
+
+impl AsRef<[u8]> for PointerImage {
+    fn as_ref(&self) -> &[u8] {
+        self.0.pixels()
+    }
+}
+
+type Resized = Box<dyn Fn(i32, i32)>;
+
+struct Head {
+    number: u32,
+    texture: gdk::Texture,
+    origin: [i64; 2],
+    size: [u32; 2],
+}
+
+/// The desktop's place in the widget: where its top-left corner falls and
+/// how many widget points each of its pixels takes.
+#[derive(Clone, Copy)]
+pub struct Viewport {
+    left: f64,
+    top: f64,
+    scale: f64,
+    desktop: [i64; 4],
+}
+
+impl Viewport {
+    fn place(&self, origin: [i64; 2], size: [u32; 2]) -> graphene::Rect {
+        let [x, y, ..] = self.desktop;
+        graphene::Rect::new(
+            (self.left + (origin[0] - x) as f64 * self.scale) as f32,
+            (self.top + (origin[1] - y) as f64 * self.scale) as f32,
+            (f64::from(size[0]) * self.scale) as f32,
+            (f64::from(size[1]) * self.scale) as f32,
+        )
+    }
+
+    /// The widget's point (`x`, `y`) as 0..=32767 across the desktop.
+    pub fn normalized(&self, x: f64, y: f64) -> (u16, u16) {
+        let [.., width, height] = self.desktop;
+        let across = |point: f64, start: f64, length: i64| {
+            ((point - start) / (length as f64 * self.scale) * 32767.0).clamp(0.0, 32767.0) as u16
+        };
+        (across(x, self.left, width), across(y, self.top, height))
+    }
+}
+
+mod imp {
+    use super::*;
+
+    #[derive(Default)]
+    pub struct Screen {
+        pub(super) heads: RefCell<Vec<Head>>,
+        pub(super) desktop: Cell<[i64; 4]>,
+        /// The pointer the cursor shows: its sequence and whether the
+        /// guest shows it.
+        pub(super) pointer: Cell<Option<(u64, bool)>>,
+        /// Whether the console holds the pointer, which then shows none.
+        pub(super) held: Cell<bool>,
+        pub(super) smooth: Cell<bool>,
+        pub(super) resized: RefCell<Option<Resized>>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Screen {
+        const NAME: &'static str = "ThufurScreen";
+        type Type = super::Screen;
+        type ParentType = gtk::Widget;
+    }
+
+    impl ObjectImpl for Screen {
+        fn constructed(&self) {
+            self.parent_constructed();
+            let screen = self.obj();
+            screen.set_focusable(true);
+            screen.set_hexpand(true);
+            screen.set_vexpand(true);
+        }
+    }
+
+    impl WidgetImpl for Screen {
+        fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
+            self.parent_size_allocate(width, height, baseline);
+            if let Some(resized) = self.resized.borrow().as_ref() {
+                resized(width, height);
+            }
+        }
+
+        fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            let screen = self.obj();
+            let area = graphene::Rect::new(0.0, 0.0, screen.width() as f32, screen.height() as f32);
+            snapshot.append_color(&gdk::RGBA::BLACK, &area);
+            let Some(viewport) = screen.viewport() else {
+                return;
+            };
+            let filter = if self.smooth.get() {
+                gsk::ScalingFilter::Linear
+            } else {
+                gsk::ScalingFilter::Nearest
+            };
+            for head in self.heads.borrow().iter() {
+                let place = viewport.place(head.origin, head.size);
+                snapshot.append_scaled_texture(&head.texture, filter, &place);
+            }
+        }
+    }
+}
+
+glib::wrapper! {
+    pub struct Screen(ObjectSubclass<imp::Screen>)
+        @extends gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+impl Screen {
+    pub fn new() -> Self {
+        glib::Object::new()
+    }
+
+    /// Calls `resized` with the widget's size in points whenever GTK lays
+    /// it out.
+    pub fn on_resize(&self, resized: impl Fn(i32, i32) + 'static) {
+        *self.imp().resized.borrow_mut() = Some(Box::new(resized));
+    }
+
+    pub fn show(&self, snapshot: &Snapshot) {
+        let heads = snapshot
+            .frames
+            .iter()
+            .filter(|frame| !frame.off() && frame.surface().is_some())
+            .map(|frame| Head {
+                number: frame.head(),
+                texture: gdk::MemoryTexture::new(
+                    frame.width() as i32,
+                    frame.height() as i32,
+                    gdk::MemoryFormat::B8g8r8x8,
+                    &glib::Bytes::from_owned(FrameLease(Arc::clone(frame))),
+                    frame.stride() as usize,
+                )
+                .upcast(),
+                origin: frame.origin().map(i64::from),
+                size: [frame.width(), frame.height()],
+            })
+            .collect();
+        let imp = self.imp();
+        *imp.heads.borrow_mut() = heads;
+        imp.desktop.set([
+            snapshot.x,
+            snapshot.y,
+            snapshot.width as i64,
+            snapshot.height as i64,
+        ]);
+        if let Some(pointer) = &snapshot.pointer {
+            self.point(pointer);
+        }
+        self.queue_draw();
+    }
+
+    /// Hides the cursor while the console holds the pointer, after which
+    /// the guest's shows again from its next picture.
+    pub fn set_smooth(&self, smooth: bool) {
+        if self.imp().smooth.replace(smooth) != smooth {
+            self.queue_draw();
+        }
+    }
+
+    pub fn set_held(&self, held: bool) {
+        let imp = self.imp();
+        imp.held.set(held);
+        imp.pointer.set(None);
+        self.set_cursor_from_name(held.then_some("none"));
+    }
+
+    fn point(&self, pointer: &Arc<Pointer>) {
+        if self.imp().held.get() {
+            return;
+        }
+        let shown = Some((pointer.sequence(), pointer.visible()));
+        if self.imp().pointer.replace(shown) == shown {
+            return;
+        }
+        if !pointer.visible() {
+            self.set_cursor_from_name(Some("none"));
+            return;
+        }
+        let image = gdk::MemoryTexture::new(
+            pointer.width() as i32,
+            pointer.height() as i32,
+            gdk::MemoryFormat::B8g8r8a8Premultiplied,
+            &glib::Bytes::from_owned(PointerImage(Arc::clone(pointer))),
+            pointer.stride() as usize,
+        );
+        let [x, y] = pointer.hot().map(|hot| hot as i32);
+        self.set_cursor(Some(&gdk::Cursor::from_texture(&image, x, y, None)));
+    }
+
+    /// The guest head nearest the widget's point (`x`, `y`), with the point
+    /// in that head's pixels, kept within it.
+    pub fn head_position(&self, x: f64, y: f64) -> Option<(u32, u32, u32)> {
+        let (x, y) = self.desktop_point(x, y)?;
+        let heads = self.imp().heads.borrow();
+        let distance = |head: &&Head| {
+            let away = |at: i64, start: i64, size: u32| {
+                (start - at).max(at - (start + i64::from(size) - 1)).max(0)
+            };
+            let (dx, dy) = (
+                away(x, head.origin[0], head.size[0]),
+                away(y, head.origin[1], head.size[1]),
+            );
+            dx * dx + dy * dy
+        };
+        let head = heads
+            .iter()
+            .filter(|head| head.size[0] > 0 && head.size[1] > 0)
+            .min_by_key(distance)?;
+        let within =
+            |at: i64, start: i64, size: u32| (at - start).clamp(0, i64::from(size) - 1) as u32;
+        Some((
+            head.number,
+            within(x, head.origin[0], head.size[0]),
+            within(y, head.origin[1], head.size[1]),
+        ))
+    }
+
+    /// Whether a guest head shows at the widget's point (`x`, `y`).
+    pub fn shows(&self, x: f64, y: f64) -> bool {
+        let Some((x, y)) = self.desktop_point(x, y) else {
+            return false;
+        };
+        self.imp().heads.borrow().iter().any(|head| {
+            (0..i64::from(head.size[0])).contains(&(x - head.origin[0]))
+                && (0..i64::from(head.size[1])).contains(&(y - head.origin[1]))
+        })
+    }
+
+    /// The widget's point (`x`, `y`) in the guest desktop's pixels.
+    fn desktop_point(&self, x: f64, y: f64) -> Option<(i64, i64)> {
+        let viewport = self.viewport()?;
+        let [left, top, ..] = viewport.desktop;
+        let at = |point: f64, start: f64, origin: i64| {
+            ((point - start) / viewport.scale).floor() as i64 + origin
+        };
+        Some((at(x, viewport.left, left), at(y, viewport.top, top)))
+    }
+
+    pub fn viewport(&self) -> Option<Viewport> {
+        let desktop = self.imp().desktop.get();
+        let [.., width, height] = desktop;
+        if width <= 0 || height <= 0 {
+            return None;
+        }
+        let (room_width, room_height) = (f64::from(self.width()), f64::from(self.height()));
+        let scale = (room_width / width as f64).min(room_height / height as f64);
+        Some(Viewport {
+            left: (room_width - width as f64 * scale) / 2.0,
+            top: (room_height - height as f64 * scale) / 2.0,
+            scale,
+            desktop,
+        })
+    }
+}
+
+impl Default for Screen {
+    fn default() -> Self {
+        Self::new()
+    }
+}

@@ -1,0 +1,26 @@
+# Sources with translatable messages, which the build checks.
+src/actions.rs
+src/agents.rs
+src/app.rs
+src/console.rs
+src/console/folders.rs
+src/console/media.rs
+src/console/sensors.rs
+src/console/tools.rs
+src/console/usb.rs
+src/console/ves.rs
+src/details.rs
+src/dialogs.rs
+src/editor.rs
+src/editor/network.rs
+src/editor/quick.rs
+src/editor/storage.rs
+src/library.rs
+src/logs.rs
+src/model.rs
+src/preferences.rs
+src/quit.rs
+src/sharing.rs
+src/usb.rs
+data/moe.zhs.thufur.desktop.in
+data/moe.zhs.thufur.metainfo.xml.in

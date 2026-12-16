@@ -1,0 +1,17 @@
+[package]
+name = "thufur-umd"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+build = "../../build.rs"
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+thufur-driver-protocol = { path = "../../protocol" }
+thufur-dxil = { path = "../../dxil" }
+
+[lints]
+workspace = true

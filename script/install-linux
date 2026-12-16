@@ -1,0 +1,48 @@
+#!/bin/sh
+# Install under PREFIX, which defaults to the user's ~/.local.
+set -eu
+prefix=${PREFIX:-$HOME/.local}
+target=${CARGO_TARGET_DIR:-target}
+firmware=.build/firmware
+tools=".build/tools/Thufur Tools.iso"
+notices=${NOTICES:-}
+data=src/app/linux/data
+id=moe.zhs.thufur
+[ -d "$firmware" ] || {
+    echo "no firmware in $firmware; run make firmware" >&2
+    exit 1
+}
+# A machine without cargo-about names notices another one made.
+if [ -z "$notices" ]; then
+    script/generate-licenses --linux
+    notices=.build/licenses/linux/Licenses.txt
+fi
+cargo build --locked --release -p thufur -p thufur-linux -p thufur-mcp -p thufur-helper
+install -Dm755 "$target/release/thufur" "$prefix/bin/thufur"
+install -Dm755 "$target/release/thufur-app" "$prefix/bin/thufur-app"
+install -Dm755 "$target/release/thufur-mcp" "$prefix/bin/thufur-mcp"
+install -Dm755 "$target/release/thufur-helper" "$prefix/libexec/thufur/thufur-helper"
+# polkit reads only the system's actions, so a helper under the user's home
+# asks for an administrator instead; the action names where it is installed.
+helper=${HELPER:-$prefix/libexec/thufur/thufur-helper}
+mkdir -p "$prefix/share/polkit-1/actions"
+sed "s|@HELPER@|$helper|" "$data/$id.policy.in" >"$prefix/share/polkit-1/actions/$id.policy"
+mkdir -p "$prefix/share/thufur"
+cp "$firmware"/*.bin "$firmware"/*.fd "$prefix/share/thufur/"
+install -Dm644 "$notices" "$prefix/share/thufur/Licenses.txt"
+if [ -f "$tools" ]; then
+    install -Dm644 "$tools" "$prefix/share/thufur/Thufur Tools.iso"
+fi
+mkdir -p "$prefix/share/applications" "$prefix/share/metainfo"
+msgfmt --desktop --template "$data/$id.desktop.in" -d src/app/linux/po \
+    -o "$prefix/share/applications/$id.desktop"
+GETTEXTDATADIRS=$data msgfmt --xml --template "$data/$id.metainfo.xml.in" -d src/app/linux/po \
+    -o "$prefix/share/metainfo/$id.metainfo.xml"
+for size in scalable symbolic; do
+    for icon in "$data/icons/hicolor/$size/apps"/*.svg; do
+        install -Dm644 "$icon" "$prefix/share/icons/hicolor/$size/apps/${icon##*/}"
+    done
+done
+for text in LICENSE-APACHE LICENSE-GPL; do
+    install -Dm644 "$text" "$prefix/share/licenses/thufur/$text"
+done

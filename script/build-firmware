@@ -1,0 +1,226 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Build pinned UEFI with shared branding and quiet boot, and the notices of
+# what the build used. --keys writes the Secure Boot keys the firmware enrolls.
+set -eu
+firmware_url=https://github.com/tianocore/edk2.git
+firmware_version=edk2-stable202408.01
+firmware_commit=4dfdca63a93497203f197ec98ba20e2327e4afe4
+jobs=4
+container=false
+keys=false
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+    --jobs)
+        jobs=$2
+        shift 2
+        ;;
+    --container)
+        container=true
+        shift
+        ;;
+    --keys)
+        keys=true
+        shift
+        ;;
+    *)
+        echo "Usage: $0 [--jobs count] [--keys]" >&2
+        exit 64
+        ;;
+    esac
+done
+
+# The notices of the modules the build reports: every License.txt from a
+# module's folder up to the tree's root, and the license files of each
+# third-party submodule inside a module's folder that the module's INF names.
+notices() {
+    python3 - "$@" <<'PY'
+import os
+import re
+import sys
+
+root = "/work/edk2"
+modules = set()
+for report in sys.argv[1:]:
+    # Paths are absolute or relative to a package path, /work or the tree.
+    for path in re.findall(r"[\w./+-]+\.inf\b", open(report).read()):
+        if os.path.isabs(path) or not os.path.isfile(os.path.join(root, path)):
+            path = os.path.relpath(os.path.join("/work", path), root)
+        if path.startswith("../") or not os.path.isfile(os.path.join(root, path)):
+            sys.exit(f"{path} from {report} is not in the tree")
+        modules.add(path)
+if not modules:
+    sys.exit("The build reports name no modules")
+submodules = re.findall(r"^\s*path = (\S+)", open(f"{root}/.gitmodules").read(), re.M)
+license_name = re.compile(r"(LICEN[CS]E|COPYING)(\.(txt|md))?|BSD-2-Clause")
+texts, components = [], set()
+for module in sorted(modules):
+    folder = os.path.dirname(module)
+    inf = open(os.path.join(root, module), errors="replace").read()
+    for submodule in submodules:
+        if submodule.startswith(folder + "/") and os.path.relpath(submodule, folder) in inf:
+            components.add(submodule)
+    while True:
+        texts += [os.path.join(folder, name) for name in ("License.txt", "License-History.txt")
+                  if os.path.isfile(os.path.join(root, folder, name))]
+        if not folder:
+            break
+        folder = os.path.dirname(folder)
+# A dual-licensed component's files name each choice; BSD-2-Clause is taken.
+for component in sorted(components):
+    names = sorted(os.listdir(os.path.join(root, component)))
+    found = [name for name in names if license_name.fullmatch(name)]
+    if not found:
+        sys.exit(f"{component} has no license file")
+    texts += [os.path.join(component, name) for name in found]
+packages = sorted({module.split("/")[0] for module in modules})
+print(f"Built from {os.environ['FIRMWARE_URL']} at commit {os.environ['FIRMWARE_COMMIT']} "
+      f"({os.environ['FIRMWARE_VERSION']}), where the source is available.")
+print(f"Packages: {', '.join(packages)}.")
+print(f"Third-party components: {', '.join(sorted(components)) or 'none'}.")
+for text in sorted(set(texts), key=lambda path: (path.count("/"), "History" in path, path)):
+    print(f"\n==> {text} <==\n")
+    print(open(os.path.join(root, text), errors="replace").read().rstrip())
+PY
+}
+
+# src/firmware/SecureBootKeys.h: PK and KEK of a certificate whose private key
+# is never written, with Microsoft's KEKs and db. A header that exists keeps
+# its certificate, so only the lists around it change.
+if "$container" && "$keys"; then
+    mkdir -p /work
+    python3 -m venv --system-site-packages /work/python
+    # One file, checked against its hash; what it imports is the archive's.
+    echo 'virt-firmware==26.10 --hash=sha256:17400a94e9030d02861d00b030fd2f3c2d5b023aa68e955b29b1d58474925391' \
+        >/work/requirements.txt
+    /work/python/bin/pip --disable-pip-version-check -q install --no-deps --require-hashes \
+        -r /work/requirements.txt
+    set -- --enroll-generate Thufur
+    if [ -f /keys/SecureBootKeys.h ]; then
+        python3 - /keys/SecureBootKeys.h >/work/certificate.pem <<'PY'
+import re
+import ssl
+import sys
+
+pk = re.search(r"mPk\[\] = \{(.*?)\}", open(sys.argv[1]).read(), re.S).group(1)
+# A signature list's 28-byte header and the owner GUID precede the certificate.
+print(ssl.DER_cert_to_PEM_cert(bytes(int(byte, 16) for byte in re.findall(r"0x[0-9a-f]{2}", pk))[44:]), end="")
+PY
+        set -- --enroll-cert /work/certificate.pem
+    fi
+    /work/python/bin/virt-fw-vars "$@" --output-json /work/keys.json
+    python3 - /keys/SecureBootKeys.h <<'PY'
+import json
+import sys
+
+keys = {entry["name"]: bytes.fromhex(entry["data"])
+        for entry in json.load(open("/work/keys.json"))["variables"]}
+with open(sys.argv[1], "w") as output:
+    output.write("// Written by script/build-firmware --keys.\n")
+    output.write("// clang-format off\n")
+    for name, variable in [("Pk", "PK"), ("Kek", "KEK"), ("Db", "db"), ("Dbx", "dbx")]:
+        output.write(f"STATIC CONST UINT8 m{name}[] = {{\n")
+        for start in range(0, len(keys[variable]), 12):
+            row = ", ".join(f"0x{byte:02x}" for byte in keys[variable][start:start + 12])
+            output.write(f"    {row},\n")
+        output.write("};\n")
+PY
+    exit
+fi
+
+if "$container"; then
+    mkdir -p /work
+    cp -a /upstream/edk2 /work/edk2
+    cp /overlay/Logo.bmp /work/edk2/MdeModulePkg/Logo/Logo.bmp
+    # Patches carry LF context; normalize only the EDK2 files they touch.
+    for file in $(sed -n 's#^+++ b/##p' /overlay/patches/*.patch | sort -u); do
+        sed -i 's/\r$//' "/work/edk2/$file"
+    done
+    security=/work/edk2/OvmfPkg/ThufurSecureBoot
+    mkdir -p "$security"
+    cp /overlay/SecureBoot.c /overlay/SecureBoot.inf /overlay/SecureBootKeys.h "$security/"
+    # Numbered patches stack in order; exact context rejects upstream drift.
+    for patch in /overlay/patches/*.patch; do
+        patch --fuzz=0 -p1 -d /work/edk2 -i "$patch"
+    done
+    cd /work
+    export WORKSPACE=/work PACKAGES_PATH=/work:/work/edk2 EDK_TOOLS_PATH=/work/edk2/BaseTools
+    export CONF_PATH=/work/edk2/Conf PYTHON_COMMAND=/usr/bin/python3 PYTHONHASHSEED=1
+    export GCC5_X64_PREFIX=x86_64-linux-gnu- GCC5_BIN=x86_64-linux-gnu-
+    export PATH=$EDK_TOOLS_PATH/BinWrappers/PosixLike:$PATH
+    mkdir -p "$CONF_PATH"
+    (cd edk2 && bash BaseTools/BuildEnv)
+    make -C "$EDK_TOOLS_PATH" -j "$jobs"
+    set -- -t GCC5 -b DEBUG -n "$jobs" --pcd "PcdFirmwareVersionString=L$FIRMWARE_VERSION\\0" \
+        -D NETWORK_HTTP_BOOT_ENABLE=TRUE -D NETWORK_IP6_ENABLE=TRUE -D NETWORK_TLS_ENABLE=TRUE \
+        -D NETWORK_ISCSI_ENABLE=TRUE -D NETWORK_ALLOW_HTTP_CONNECTIONS=TRUE -D TPM2_ENABLE=TRUE \
+        -D TPM2_CONFIG_ENABLE=TRUE -D TPM1_ENABLE=TRUE -D CAVIUM_ERRATUM_27456=TRUE
+    # Each build reports its modules and their libraries for the notices.
+    build "$@" -a X64 -p OvmfPkg/OvmfPkgX64.dsc -y /work/report-x64.txt -Y LIBRARY
+    # grub.efi takes EfiLoaderData for code, and shim's MemAttr code is broken.
+    build "$@" -a AARCH64 -p ArmVirtPkg/ArmVirtQemu.dsc -D DEBUG_PRINT_ERROR_LEVEL=0x80000000 \
+        --pcd PcdDxeNxMemoryProtectionPolicy=0xC000000000007FD1 --pcd PcdUninstallMemAttrProtocol=TRUE \
+        -y /work/report-arm64.txt -Y LIBRARY
+    cp Build/OvmfX64/DEBUG_GCC5/FV/OVMF_CODE.fd /out/uefi-x86_64-code.fd
+    cp Build/OvmfX64/DEBUG_GCC5/FV/OVMF_VARS.fd /out/uefi-x86_64-vars.fd
+    # The VMM erases a flash bank past its file, so the ArmVirt code volume's
+    # erased last MiB stays out; the variable volume keeps its size, as the
+    # bank writes back at offsets.
+    arm=Build/ArmVirtQemu-AARCH64/DEBUG_GCC5/FV
+    code=$((2 << 20))
+    if [ "$(tail -c +$((code + 1)) "$arm/QEMU_EFI.fd" | tr -d '\377' | wc -c)" -ne 0 ]; then
+        echo "Unexpected ArmVirt code layout" >&2
+        exit 65
+    fi
+    head -c "$code" "$arm/QEMU_EFI.fd" >/out/uefi-arm64-code.fd
+    cp "$arm/QEMU_VARS.fd" /out/uefi-arm64-vars.fd
+    # The notices name the files they describe, which packaging checks.
+    notices /work/report-x64.txt /work/report-arm64.txt >/out/edk2-licenses.txt
+    (cd /out && sha256sum uefi-x86_64-code.fd uefi-x86_64-vars.fd uefi-arm64-code.fd uefi-arm64-vars.fd) \
+        >/out/edk2-licenses.sha256
+    exit
+fi
+
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+if "$keys"; then
+    exec script/firmware-container build-firmware \
+        "python3 python3-venv python3-cryptography python3-pefile python3-setuptools" --keys \
+        -v "$project_root/src/firmware:/keys"
+fi
+output=$project_root/.build/firmware
+source=$project_root/.build/edk2/source
+# The pinned commit and the submodules it records, fetched when missing.
+if [ "$(git -C "$source" rev-parse HEAD 2>/dev/null)" != "$firmware_commit" ]; then
+    if [ ! -d "$source/.git" ]; then
+        mkdir -p "$source"
+        git -C "$source" init --quiet
+        git -C "$source" remote add origin "$firmware_url"
+    fi
+    git -C "$source" fetch --quiet --depth 1 origin "$firmware_commit"
+    git -C "$source" checkout --quiet --detach "$firmware_commit"
+fi
+if git -C "$source" submodule status --recursive | grep -q '^[-+U]'; then
+    git -C "$source" submodule update --quiet --init --recursive --depth 1
+fi
+digest=$({
+    printf '%s %s\n' "$firmware_version" "$firmware_commit"
+    shasum -a 256 script/build-firmware script/firmware-container
+    find src/firmware -type f | LC_ALL=C sort |
+        while IFS= read -r file; do shasum -a 256 "$file"; done
+} | shasum -a 256 | awk '{print $1}')
+if [ ! -f "$output/source.sha256" ] || [ "$(cat "$output/source.sha256")" != "$digest" ] ||
+    [ ! -f "$output/uefi-x86_64-code.fd" ] || [ ! -f "$output/uefi-x86_64-vars.fd" ] ||
+    [ ! -f "$output/uefi-arm64-code.fd" ] || [ ! -f "$output/uefi-arm64-vars.fd" ] ||
+    [ ! -f "$output/edk2-licenses.txt" ] || [ ! -f "$output/edk2-licenses.sha256" ]; then
+    # The ARM firmware prints when it was compiled, for which the commit's
+    # own time stands.
+    script/firmware-container build-firmware \
+        "python3 build-essential gcc-x86-64-linux-gnu nasm acpica-tools uuid-dev" "--jobs $jobs" \
+        -e FIRMWARE_URL="$firmware_url" -e FIRMWARE_VERSION="$firmware_version" \
+        -e FIRMWARE_COMMIT="$firmware_commit" \
+        -e SOURCE_DATE_EPOCH="$(git -C "$source" log -1 --format=%ct)" \
+        -v "$source:/upstream/edk2:ro"
+    printf '%s\n' "$digest" >"$output/source.sha256"
+fi
+printf '%s\n' "$output"

@@ -1,0 +1,127 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    { "name": "Debug", "file": { "anchor": "Configuration", "relative-path": "Project.xcconfig" } },
+    { "name": "Release", "file": { "anchor": "Configuration", "relative-path": "Project.xcconfig" } },
+    { "name": "Testing", "file": { "anchor": "Configuration", "relative-path": "Project.xcconfig" } },
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+      "ja",
+      "zh-Hans",
+      "zh-Hant",
+    ],
+  },
+  "files": [
+    { "kind": "folder", "path": "App", "target-membership": [ "Thufur" ] },
+    { "kind": "folder", "path": "Resources", "target-membership": [ "Thufur" ] },
+    { "kind": "folder", "path": "Configuration" },
+    { "kind": "folder", "path": "Manager" },
+    { "kind": "folder", "path": "Tests", "target-membership": [ "ThufurTests" ] },
+    {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/Thufur.app", "id": "100000000000000000000001", "type": "wrapper.application" },
+        { "path": "<PRODUCTS>/ThufurTests.xctest", "id": "100000000000000000000002", "type": "wrapper.cfbundle" },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "Thufur",
+      "id": "400000000000000000000001",
+      "product": "Products/Thufur.app",
+      "product-type": "application",
+      "specialized-configurations": [
+        { "name": "Debug", "file": { "anchor": "Configuration", "relative-path": "App.xcconfig" } },
+        { "name": "Release", "file": { "anchor": "Configuration", "relative-path": "App.xcconfig" } },
+        { "name": "Testing", "file": { "anchor": "Configuration", "relative-path": "App.xcconfig" } },
+      ],
+      "build-phases": [
+        {
+          "kind": "script",
+          "name": "Build VM Runtime",
+          "log-environment-variables": true,
+          "output-paths": [
+            "$(THUFUR_ROOT)/target/release/libthufur_manager.a",
+          ],
+          "run-on-every-build": true,
+          "shell": "/bin/sh",
+          "script": "\"$THUFUR_ROOT/script/build-app\" manager\n",
+        },
+        "compile-sources",
+        "frameworks",
+        "resources",
+        {
+          "kind": "script",
+          "name": "Embed VM Runtime",
+          "log-environment-variables": true,
+          "input-paths": [
+            "$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+          ],
+          "output-paths": [
+            "$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/thufur",
+            "$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/thufur-mcp",
+            "$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/libthufur_render_metal.dylib",
+            "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Firmware",
+          ],
+          "run-on-every-build": true,
+          "shell": "/bin/sh",
+          "script": "\"$THUFUR_ROOT/script/build-app\" runtime\n",
+        },
+      ],
+      "build-settings": {
+        "CODE_SIGN_INJECT_BASE_ENTITLEMENTS[config=Release]": "NO",
+        "PRODUCT_BUNDLE_IDENTIFIER[config=Debug]": "moe.zhs.thufur",
+        "PRODUCT_BUNDLE_IDENTIFIER[config=Release]": "moe.zhs.thufur",
+        "PRODUCT_BUNDLE_IDENTIFIER[config=Testing]": "moe.zhs.thufur.tests",
+      },
+    }, {
+      "name": "ThufurTests",
+      "id": "400000000000000000000002",
+      "product": "Products/ThufurTests.xctest",
+      "product-type": "bundle.unit-test",
+      "test-host-target": "Thufur",
+      "specialized-configurations": [
+        { "name": "Debug", "file": { "anchor": "Configuration", "relative-path": "Tests.xcconfig" } },
+        { "name": "Release", "file": { "anchor": "Configuration", "relative-path": "Tests.xcconfig" } },
+        { "name": "Testing", "file": { "anchor": "Configuration", "relative-path": "Tests.xcconfig" } },
+      ],
+      "dependencies": [
+        "Thufur",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "PRODUCT_BUNDLE_IDENTIFIER": "moe.zhs.thufur.unittests",
+      },
+    },
+  ],
+  "build-settings": {
+    "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
+    "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
+    "DEBUG_INFORMATION_FORMAT[config=Testing]": "dwarf",
+    "ENABLE_TESTABILITY[config=Debug]": "YES",
+    "ENABLE_TESTABILITY[config=Testing]": "YES",
+    "GCC_PREPROCESSOR_DEFINITIONS[config=Debug]": [
+      "DEBUG=1",
+      "$(inherited)",
+    ],
+    "ONLY_ACTIVE_ARCH[config=Debug]": "YES",
+    "ONLY_ACTIVE_ARCH[config=Testing]": "YES",
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug]": "DEBUG $(inherited)",
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Testing]": "DEBUG $(inherited)",
+    "SWIFT_COMPILATION_MODE[config=Release]": "wholemodule",
+    "SWIFT_LTO[config=Release]": "YES_THIN",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Testing]": "-Onone",
+  },
+  "last-upgrade": "27.0",
+}

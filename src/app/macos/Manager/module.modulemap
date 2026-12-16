@@ -1,0 +1,4 @@
+module ThufurManager {
+    header "../../../manager/include/ThufurManager.h"
+    export *
+}

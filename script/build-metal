@@ -1,0 +1,49 @@
+#!/bin/sh
+# Build the native Metal backend with embedded shader sources.
+set -eu
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+output=$project_root/.build/metal
+mkdir -p "$output/tmp" "$output/module-cache"
+export TMPDIR="$output/tmp"
+export CLANG_MODULE_CACHE_PATH="$output/module-cache"
+export MACOSX_DEPLOYMENT_TARGET=14.0
+
+# Keep timestamps of unchanged inputs so make can reuse their objects.
+publish() {
+    if cmp -s "$1.pending" "$1"; then
+        rm "$1.pending"
+    else
+        mv "$1.pending" "$1"
+    fi
+}
+
+{
+    xcrun clang --version
+    xcrun --show-sdk-path
+    xcrun --show-sdk-build-version
+} >"$output/toolchain.pending"
+publish "$output/toolchain"
+
+for shader in src/graphics/metal/*.metal src/graphics/shader/msl/blend.metal src/graphics/shader/msl/depth32.metal src/graphics/shader/msl/statistics.metal; do
+    name=$(basename "$shader" .metal)
+    header=$output/$name-source.h
+    if [ -f "$header" ] && [ ! "$shader" -nt "$header" ] && [ ! script/build-metal -nt "$header" ]; then
+        continue
+    fi
+    # Byte literals preserve UTF-8 and escapes without runtime file dependencies.
+    {
+        printf 'static const char %s_source[] = {\n' "$name"
+        od -An -v -tu1 "$shader" | awk 'NF {$1=$1; gsub(/ /, ","); print $0 ","}'
+        printf '0};\n'
+    } >"$header.pending"
+    publish "$header"
+done
+cargo build --offline --locked --release -p thufur-svga
+mkdir -p .build/driver-protocol/thufur
+registers=.build/driver-protocol/thufur/protocol-registers.h
+cargo run --offline --locked --quiet -p thufur-driver-protocol --bin protocol-header >"$registers.pending"
+publish "$registers"
+cargo run --offline --locked --quiet --release -p thufur-svga-device --bin abi-layout >"$output/abi-layout.m.pending"
+publish "$output/abi-layout.m"
+make --no-print-directory -f script/metal.mk OUTPUT="$output"

@@ -1,0 +1,133 @@
+# The device library's trace points: name(arguments) "format". The crate's
+# build script generates its trace functions from this file. A point that
+# ends in `=> error "Message"` or `=> warning "Message"` is also reported to
+# the machine's log, traced or not: the message, then the point's `reason`
+# if it has one, with the traced line as the detail.
+
+vmware_register_error(const char *reason, int value) "%s %d" => error "SVGA register write rejected"
+vmware_backdoor(uint32_t command, uint32_t type, uint32_t value, uint64_t cookie) "command %u type %u value 0x%x cookie 0x%"PRIx64
+vmware_3d_context_state(const char *operation, uint32_t cid, uint32_t released) "%s cid %u, shaders released %u"
+vmware_ext_submission(const char *operation, int64_t time_ns, uint32_t node, uint64_t serial, uint32_t context, uint32_t flags, uint32_t command, uint32_t offset, uint32_t status, uint32_t fault) "operation=%s time_ns=%"PRId64" node=%u serial=%"PRIu64" context=%u flags=0x%x command=%u offset=%u status=%u fault=%u"
+vmware_ext_register(int64_t time_ns, uint32_t write, uint64_t offset, uint64_t value) "time_ns=%"PRId64" write=%u offset=0x%"PRIx64" value=0x%"PRIx64
+vmware_pipeline_scan(int64_t time_ns, uint32_t context, uint32_t prepared, uint32_t stopped) "time_ns=%"PRId64" context=%u prepared=%u stopped=%u"
+vmware_3d_shader(uint32_t command, uint32_t cid, uint32_t id, uint32_t stage, uint32_t slot, int result) "command %u cid %u shader %u stage %u slot %u result %d"
+vmware_3d_shader_constants(uint32_t cid, uint32_t stage, uint32_t first, uint32_t count) "cid %u stage %u first %u count %u"
+vmware_3d_stretch_word(uint32_t word, uint32_t value) "word %u value %u"
+vmware_3d_blit(uint32_t source, uint32_t target, uint32_t filter, uint64_t pixels, int result) "source %u target %u filter %u pixels %"PRIu64" result %d"
+vmware_3d_texture_reject(uint32_t cid, uint32_t stage, uint32_t state, uint32_t value) "cid %u stage %u state %u value 0x%x" => warning "Texture stage state rejected"
+vmware_value_read(uint32_t index, uint32_t value) "index %d, value 0x%x"
+vmware_value_write(uint32_t index, uint32_t value) "index %d, value 0x%x"
+vmware_fifo_command(uint32_t command, int words, uint32_t offset) "command %u, available words %d, offset 0x%x"
+vmware_gmr_define(uint32_t id, uint32_t descriptor_ppn, unsigned int ranges, uint64_t length) "id %u, descriptor PPN 0x%x, ranges %u, length 0x%"PRIx64
+vmware_gmr_delete(uint32_t id) "id %u"
+vmware_gmr_error(uint32_t id, uint32_t descriptor_ppn, const char *reason) "id %u, descriptor PPN 0x%x: %s" => error "GMR rejected"
+vmware_gmr2_define(uint32_t id, uint32_t pages) "id %u pages %u"
+vmware_gmr2_remap(uint32_t id, uint32_t flags, uint32_t offset, uint32_t pages) "id %u flags 0x%x offset %u pages %u"
+vmware_fifo_extended(uint32_t fifo_min, uint32_t capabilities, uint32_t hwversion) "FIFO min 0x%x, capabilities 0x%x, 3D HW version 0x%x"
+vmware_3d_command(uint32_t command, uint32_t payload_bytes) "command %u, payload bytes %u"
+vmware_3d_command_timing(uint32_t command, uint32_t offset, int64_t started, int64_t elapsed, int64_t cpu, bool pending, bool error) "command=%u offset=%u start_ns=%"PRId64" elapsed_ns=%"PRId64" cpu_ns=%"PRId64" pending=%d error=%d"
+vmware_3d_command_word(uint32_t command, uint32_t word, uint32_t value) "command %u word %u value 0x%x"
+vmware_3d_copy_request(uint32_t src, uint32_t src_face, uint32_t src_mip, uint32_t dst, uint32_t dst_face, uint32_t dst_mip, uint32_t boxes, uint32_t trailing) "src %u face %u mip %u dst %u face %u mip %u boxes %u trailing words %u"
+vmware_3d_copy(uint32_t src, uint32_t dst, uint32_t boxes, uint64_t bytes) "src %u dst %u boxes %u copied bytes %"PRIu64
+vmware_3d_copy_box(uint32_t index, uint32_t x, uint32_t y, uint32_t z, uint32_t w, uint32_t h, uint32_t d, uint32_t srcx, uint32_t srcy, uint32_t srcz) "box %u dst %u %u %u size %u %u %u src %u %u %u"
+vmware_3d_surface_layout(uint32_t sid, uint32_t flags, uint32_t format, uint32_t images, uint32_t remainder) "sid %u flags 0x%x format %u size records %u trailing words %u"
+vmware_3d_surface_image(uint32_t sid, uint32_t image, uint32_t width, uint32_t height, uint32_t depth) "sid %u image %u size %ux%ux%u"
+vmware_3d_alpha_mips(const char *operation, uint32_t sid, uint32_t levels, uint32_t bytes, uint64_t total) "%s sid %u levels %u bytes %u total %"PRIu64
+vmware_3d_alpha_dma(uint32_t sid, uint32_t mip, uint32_t direction, uint32_t boxes, uint64_t bytes) "sid %u mip %u direction %u boxes %u bytes %"PRIu64
+vmware_3d_render_state_reject(uint32_t cid, uint32_t state, uint32_t value) "cid %u state %u value 0x%x" => warning "Render state rejected"
+vmware_3d_render_state_request(uint32_t cid, uint32_t state, uint32_t value) "cid %u state %u value 0x%x"
+vmware_3d_zrange_request(uint32_t cid, uint32_t min, uint32_t max) "cid %u min 0x%x max 0x%x"
+vmware_3d_clip_plane_request(uint32_t cid, uint32_t plane, uint32_t a, uint32_t b, uint32_t c, uint32_t d) "cid %u plane %u equation 0x%x 0x%x 0x%x 0x%x"
+vmware_3d_command_error(uint32_t command, uint32_t payload_bytes, const char *reason) "command %u, payload bytes %u: %s" => error "SVGA command failed"
+vmware_fifo_poll(int config, int enable, int fifo_words) "config %d, enable %d, fifo words %d"
+vmware_palette_read(uint32_t index, uint32_t value) "index %d, value 0x%x"
+vmware_palette_write(uint32_t index, uint32_t value) "index %d, value 0x%x"
+vmware_scratch_read(uint32_t index, uint32_t value) "index %d, value 0x%x"
+vmware_scratch_write(uint32_t index, uint32_t value) "index %d, value 0x%x"
+vmware_setmode(uint32_t w, uint32_t h, uint32_t bpp) "%dx%d @ %d bpp"
+vmware_verify_rect_less_than_zero(const char *name, const char *param, int x) "%s: %s was < 0 (%d)" => warning "Display update rectangle rejected"
+vmware_verify_rect_greater_than_bound(const char *name, const char *param, int bound, int x) "%s: %s was > %d (%d)" => warning "Display update rectangle rejected"
+vmware_verify_rect_surface_bound_exceeded(const char *name, const char *component, int bound, const char *param1, int value1, const char *param2, int value2) "%s: %s > %d (%s: %d, %s: %d)" => warning "Display update rectangle rejected"
+vmware_update_rect_delayed_flush(void) "display update FIFO full - forcing flush"
+vmware_3d_surface_request(uint32_t sid, uint32_t flags, uint32_t format, uint32_t width, uint32_t height, uint32_t depth) "sid %u, flags 0x%x, format %u, size %ux%ux%u"
+vmware_3d_surface_define(uint32_t sid, bool replaced, uint64_t bytes) "sid %u, replaced %d, logical bytes %"PRIu64
+vmware_3d_surface_error(uint32_t sid, const char *reason) "sid %u: %s" => error "Surface rejected"
+vmware_3d_surface_face(uint32_t sid, uint32_t face, uint32_t mips) "sid %u, face %u, mips %u"
+vmware_3d_surface_destroy(uint32_t sid) "sid %u"
+vmware_3d_backend_selftest(uint32_t bytes) "public PS3 fixture translated to Metal, output bytes %u"
+vmware_3d_backend_state(const char *operation, uint64_t bytes) "%s, allocated bytes %"PRIu64
+vmware_3d_backend_error(uint32_t sid, int result) "sid %u, result %d (old state retained)" => error "The render backend could not update a surface"
+vmware_3d_transfer(uint32_t cmd, uint32_t sid, uint32_t gmr, uint32_t direction, uint32_t rects, uint64_t bytes) "command %u sid %u gmr %u direction %u rectangles %u copied bytes %" PRIu64
+vmware_3d_buffer(const char *action, uint32_t sid, uint64_t bytes, uint64_t total) "%s sid %u bytes %" PRIu64 " total %" PRIu64 " CPU buffer bytes"
+vmware_3d_raster_state(uint32_t cmd, uint32_t cid, uint32_t target, uint32_t texture) "command %u cid %u target %u texture %u"
+vmware_3d_draw(uint32_t cid, uint32_t target, uint32_t vertices, uint32_t ranges, int result) "cid %u target %u vertices %u ranges %u result %d"
+vmware_3d_texture_state(uint32_t cid, uint32_t sampler, uint32_t sid, uint32_t mask) "cid %u sampler %u sid %u state mask 0x%x"
+vmware_3d_blend_state(uint32_t cid, uint32_t state, uint32_t value) "cid %u state %u value 0x%x"
+vmware_3d_scissor_state(uint32_t cid, uint32_t enabled, uint32_t valid, uint32_t x, uint32_t y, uint32_t width, uint32_t height) "cid %u enabled %u valid %u rectangle %u,%u %ux%u"
+vmware_3d_alpha_test_state(uint32_t cid, uint32_t state, uint32_t value) "cid %u state %u value 0x%x"
+vmware_3d_draw_requirements(uint32_t cid, uint64_t set, uint64_t required, uint32_t vs, uint32_t ps) "cid %u set 0x%"PRIx64" required 0x%"PRIx64" bound %u %u"
+vmware_3d_draw_viewport(uint32_t cid, uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t tw, uint32_t th) "cid %u viewport %u %u %u %u target %u %u"
+vmware_3d_draw_decl(uint32_t cid, uint32_t type, uint32_t method, uint32_t usage, uint32_t index, uint32_t sid, uint32_t offset, uint32_t stride) "cid %u type %u method %u usage %u index %u sid %u offset %u stride %u"
+vmware_3d_draw_range(uint32_t cid, uint32_t type, uint32_t count, uint32_t sid, uint32_t offset, uint32_t stride, uint32_t width, uint32_t bias) "cid %u primitive %u count %u index sid %u offset %u stride %u width %u bias %u"
+vmware_3d_positiont_input(uint32_t cid, int64_t vertex, uint32_t x, uint32_t y, uint32_t z, uint32_t rhw) "cid %u vertex %"PRId64" xyzw 0x%x 0x%x 0x%x 0x%x"
+vmware_3d_surface_slot(uint32_t guest_id, uint32_t slot) "guest sid %u host slot %u"
+vmware_3d_color_mips(const char *operation, uint32_t sid, uint32_t levels, uint32_t bytes, uint64_t total) "%s sid %u levels %u bytes %u total %"PRIu64
+vmware_3d_color_dma(uint32_t sid, uint32_t mip, uint32_t direction, uint32_t boxes, uint64_t bytes) "sid %u mip %u direction %u boxes %u bytes %"PRIu64
+vmware_3d_context_request(uint32_t command, uint32_t cid) "command %u guest cid %u"
+vmware_3d_context_slot(uint32_t guest_id, uint32_t slot) "guest cid %u host slot %u"
+vmware_3d_target_request(uint32_t cid, uint32_t type, uint32_t sid, uint32_t face, uint32_t mip) "cid %u type %u sid %u face %u mip %u"
+vmware_3d_clear_request(uint32_t cid, uint32_t flags, uint32_t color, uint32_t depth, uint32_t stencil) "cid %u flags 0x%x color 0x%x depth 0x%x stencil %u"
+vmware_3d_clear_rect(uint32_t cid, uint32_t index, uint32_t x, uint32_t y, uint32_t width, uint32_t height) "cid %u rectangle %u at %u,%u size %ux%u"
+vmware_3d_transform_request(uint32_t cid, uint32_t type, uint32_t row, uint32_t a, uint32_t b, uint32_t c, uint32_t d) "cid %u type %u row %u bits 0x%x 0x%x 0x%x 0x%x"
+vmware_3d_material_request(uint32_t cid, uint32_t face, uint32_t field, uint32_t a, uint32_t b, uint32_t c, uint32_t d) "cid %u face %u field %u bits 0x%x 0x%x 0x%x 0x%x"
+vmware_3d_material_power(uint32_t cid, uint32_t face, uint32_t power) "cid %u face %u power 0x%x"
+vmware_3d_light_request(uint32_t cmd, uint32_t cid, uint32_t index, uint32_t field, uint32_t value) "command %u cid %u light %u field %u bits 0x%x"
+vmware_3d_draw_suffix(uint32_t cid, uint32_t word, uint32_t value) "cid %u word %u bits 0x%x"
+vmware_3d_texture_request(uint32_t cid, uint32_t sampler, uint32_t state, uint32_t value) "cid %u sampler %u state %u value 0x%x"
+vmware_3d_fixed_draw(uint32_t cid, uint32_t decls, uint32_t ranges) "cid %u declarations %u ranges %u"
+vmware_3d_fixed_decl(uint32_t cid, uint32_t type, uint32_t method, uint32_t usage, uint32_t index, uint32_t sid, uint32_t offset, uint32_t stride) "cid %u type %u method %u usage %u index %u sid %u offset %u stride %u"
+vmware_3d_fixed_range(uint32_t cid, uint32_t type, uint32_t count, uint32_t sid, uint32_t offset, uint32_t stride, uint32_t width, uint32_t bias) "cid %u primitive %u count %u index sid %u offset %u stride %u width %u bias %u"
+vmware_3d_depth(const char *operation, uint32_t sid, uint32_t bytes, uint64_t total, uint32_t crc) "%s sid %u bytes %u total %"PRIu64" crc32c 0x%x"
+vmware_3d_depth_bind(uint32_t cid, uint32_t sid) "cid %u sid %u"
+vmware_3d_fixed_shader(uint32_t cid, uint32_t stage, uint32_t slot, int result) "cid %u stage %u slot %u result %d"
+vmware_3d_pixel_stats(const char *operation, uint32_t sid, uint32_t bytes, uint32_t crc, uint32_t rgb, uint32_t alpha) "%s sid %u bytes %u crc32c 0x%x rgb-nonzero %u alpha-nonzero %u"
+vmware_3d_pixel_stats_error(const char *operation, uint32_t sid) "%s sid %u readback unavailable"
+vmware_3d_fixed_input(uint32_t cid, uint32_t vertices, uint32_t inside, uint32_t color, uint32_t alpha) "cid %u vertices %u inside-clip %u rgb-nonzero %u alpha-nonzero %u"
+vmware_3d_array_error(uint32_t sid, uint32_t type, int64_t index, uint32_t offset, uint32_t stride, uint32_t bytes, uint32_t detail, const char *reason) "sid %u type %u index %"PRId64" offset %u stride %u bytes %u detail 0x%x: %s" => error "Vertex array rejected"
+vmware_3d_luminance_mips(const char *operation, uint32_t sid, uint32_t levels, uint32_t bytes, uint64_t total) "%s sid %u levels %u bytes %u total %"PRIu64
+vmware_3d_luminance_dma(uint32_t sid, uint32_t mip, uint32_t direction, uint32_t boxes, uint64_t bytes) "sid %u mip %u direction %u boxes %u bytes %"PRIu64
+vmware_3d_strip_triangle(uint32_t cid, uint32_t triangle, uint32_t a, uint32_t b, uint32_t c) "cid %u triangle %u sources %u %u %u"
+vmware_3d_sampler_filters(uint32_t cid, uint32_t min, uint32_t mag) "cid %u min %u mag %u"
+vmware_3d_luminance_sample(uint32_t sid, uint32_t bytes, int result) "sid %u mirror bytes %u result %d"
+vmware_3d_alpha8_sample(uint32_t sid, uint32_t bytes, int result) "sid %u mirror bytes %u result %d"
+vmware_3d_surface_relocate(uint32_t sid, uint32_t old_slot, uint32_t slot) "sid %u old slot %u new slot %u"
+vmware_3d_capability(uint32_t index, uint32_t value) "index %u value 0x%x"
+vmware_3d_caps_error(uint32_t fifo_min, uint32_t required) "FIFO min %u cannot hold capability header of %u bytes" => error "SVGA capabilities do not fit the FIFO"
+vmware_fifo_fence(const char *action, uint32_t sequence) "%s sequence %u"
+vmware_irq_line(uint32_t status, uint32_t mask, bool raised) "status 0x%x mask 0x%x raised %d"
+vmware_3d_mip_filter(uint32_t cid, uint32_t value) "cid %u filter %u"
+vmware_3d_mip_sample(uint32_t cid, uint32_t sid, uint32_t value) "cid %u sid %u filter %u levels 1"
+vmware_3d_batch(const char *action, uint64_t pass, uint32_t commands, uint32_t draws, int result) "%s pass %"PRIu64" commands %u draws %u result %d"
+vmware_fifo_collect(const char *reason, int words) "%s queued words %d"
+# Its message is the display error COMMAND_BATCH_FAILED in thufur-vmm-protocol.
+vmware_3d_batch_error(const char *action, uint64_t pass, uint32_t commands, uint32_t draws, int result) "%s pass %"PRIu64" commands %u draws %u result %d" => error "Command batch failed"
+vmware_3d_shade_state(uint32_t cid, uint32_t mode) "cid %u mode %u"
+vmware_3d_context_capacity(uint32_t capacity, uint32_t slot_bytes, uint32_t table_bytes) "contexts %u slot bytes %u table bytes %u"
+vmware_3d_texture_state_reject(uint32_t cid, uint32_t sampler, uint32_t state, uint32_t value) "cid %u sampler %u state %u value 0x%x" => warning "Sampler state rejected"
+vmware_3d_packed_bind(uint32_t cid, uint32_t type, uint32_t sid, uint32_t face, uint32_t level) "cid %u type %u sid %u face %u mip %u"
+vmware_3d_packed_clear(uint32_t cid, uint32_t sid, uint32_t flags, uint32_t rectangles) "cid %u sid %u flags %u rectangles %u"
+vmware_3d_packed_draw(uint32_t cid, uint32_t sid, uint32_t depth, uint32_t stencil, int result) "cid %u sid %u depth %u stencil %u result %d"
+vmware_3d_mesh_draw(uint32_t cid, uint32_t cull, uint32_t winding, uint32_t vertices, int result) "cid=%u cull=%u winding=%u expanded=%u result=%d"
+vmware_3d_vertex_reuse(uint32_t cid, uint32_t vertices, uint32_t reused) "cid %u vertices %u reused %u"
+vmware_3d_transfer_staging(uint32_t sid, uint64_t surface, uint64_t staging, uint64_t old_bytes) "sid %u surface %" PRIu64 " staging %" PRIu64 " old_bytes %" PRIu64
+vmware_3d_transfer_timing(uint32_t command, uint64_t bytes, int64_t allocation, int64_t readback, int64_t copy, int64_t upload) "command=%u bytes=%"PRIu64" allocation_ns=%"PRId64" readback_ns=%"PRId64" copy_ns=%"PRId64" upload_ns=%"PRId64
+vmware_display_timing(uint64_t pixels, int64_t elapsed) "pixels=%"PRIu64" elapsed_ns=%"PRId64
+vmware_display_dirty(uint64_t offset, uint64_t bytes) "offset=0x%"PRIx64" bytes=%"PRIu64
+vmware_scanout_publish(uint32_t source, int64_t time_ns) "source=%u time_ns=%"PRId64
+vmware_scanout_head(uint32_t head, bool enabled, bool off, uint32_t width, uint32_t height) "head %u enabled %d off %d %ux%u"
+vmware_scanout_discard(uint32_t source, bool cancelled, bool superseded) "source %u cancelled %d superseded %d"
+vmware_display_read(uint32_t source, uint64_t offset, uint64_t bytes, uint32_t surface) "source %u offset 0x%"PRIx64" bytes %"PRIu64" surface %u"
+vmware_cursor_shape(uint32_t width, uint32_t height, uint32_t hot_x, uint32_t hot_y, bool masked, bool defined) "width %u height %u hot %u,%u masked %d defined %d"
+vmware_cursor_control(uint32_t screen, bool on, int x, int y) "screen %u on %d x %d y %d"
+vmware_3d_draw_timing(uint32_t cid, uint32_t vertices, uint32_t reused, int64_t validation, int64_t expansion, int64_t state) "cid=%u vertices=%u reused=%u validation_ns=%"PRId64" expansion_ns=%"PRId64" state_ns=%"PRId64
+vmware_3d_segment_lookup(uint64_t offset, uint64_t bytes, uint32_t mobs, uint32_t surfaces) "offset=%"PRIu64" bytes=%"PRIu64" mobs=%u surfaces=%u"

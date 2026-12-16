@@ -1,0 +1,193 @@
+#!/bin/sh
+# Collect the notices of everything the app ships into one file: Thufur's
+# licenses, the Rust crates through cargo-about, the code adapted from
+# others, the native libraries and the firmware. It regenerates only when an
+# input changes, because cargo-about fetches the licenses some crates leave
+# out of their packages.
+#
+# With --linux it writes the Linux app's notices instead, whose native
+# libraries are the system's and ship with it, not with the app, and beside
+# them the SPDX expression of every license they hold, for the RPM.
+#
+# With --tools PATH it writes instead the notices of the Thufur Tools
+# image: its GPL, the crates of the agents for every guest target, since the
+# image's drivers use no crate but Thufur's own, the SVGA numbers the drivers
+# share with the device, and musl, which the Linux agents link.
+set -eu
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+
+if ! command -v cargo-about >/dev/null 2>&1; then
+    echo "cargo-about is missing; install it with: brew install cargo-about" >&2
+    exit 69
+fi
+library=$(rustc --print sysroot)/lib/rustlib/src/rust/library
+if [ ! -d "$library" ]; then
+    echo "Rust's sources are missing; add them with: rustup component add rust-src" >&2
+    exit 69
+fi
+
+# A crate that links native code may bring code its license field does not
+# name; its notices need a look before its library joins this list.
+unknown=$(cargo metadata --locked --format-version 1 | jq -r '
+    [.packages[].links | select(. != null)] - ["IOKit", "defmt", "gtk-4", "objc_0_3", "wasm_bindgen", "zstd"] | unique | join(" ")')
+if [ -n "$unknown" ]; then
+    echo "New crates link native code: $unknown. Check that their notices are collected, then list them in $0." >&2
+    exit 65
+fi
+
+section() {
+    printf '%s\n%s\n\n' "================================================================================" "$1"
+}
+
+# Thufur's own split, then the texts it names.
+thufur() {
+    section "Thufur"
+    printf '%s\n\n' "Copyright (c) 2026 Akarin." "$1"
+    shift
+    for text in "$@"; do
+        cat "$text"
+        printf '\n'
+    done
+}
+
+# The comment lines of FILE from the one matching FIRST to the one matching
+# LAST, without their comment marks.
+excerpt() {
+    sed -n "\\#$2#,\\#$3#s#^//!\\{0,1\\} \\{0,1\\}##p" "$1"
+}
+
+# The numbers the SVGA device and the guest drivers share.
+svga3d=src/driver/protocol/src/svga3d.rs
+vmware_notice() {
+    section "SVGA protocol numbers (from VMware's svga_reg.h and svga3d headers)"
+    excerpt "$svga3d" '^//! Copyright' '^//! SOFTWARE\.$'
+    printf '\n'
+}
+
+about() {
+    cargo about generate --locked --fail -c script/licenses/thufur-licenses.toml "$@"
+}
+
+# Every binary links Rust's standard library, whose manifest needs a nightly
+# feature. Windows adds only Rust's own windows-link, which names no license.
+rust_std() {
+    RUSTC_BOOTSTRAP=1 about -m "$library/std/Cargo.toml" --features backtrace \
+        --target aarch64-apple-darwin --target aarch64-unknown-linux-musl "$@"
+}
+
+rust_std_notices() {
+    section "Rust standard library"
+    rust_std script/licenses/template.hbs
+    cat "$library/compiler-builtins/LICENSE.txt" "$library/compiler-builtins/libm/LICENSE.txt"
+    printf '\n'
+}
+
+if [ "${1:-}" = --tools ]; then
+    output=$2
+    {
+        thufur "Thufur Tools is licensed under the GNU General Public License, version 3 or later." LICENSE-GPL
+        section "Rust crates"
+        about -m src/guest/agent/Cargo.toml \
+            --target aarch64-pc-windows-msvc --target i686-pc-windows-msvc --target x86_64-pc-windows-msvc \
+            --target aarch64-unknown-linux-musl --target x86_64-unknown-linux-musl \
+            script/licenses/template.hbs
+        rust_std_notices
+        vmware_notice
+        section "musl (Linux agents)"
+        cat script/licenses/musl.txt
+        # Rust's musl targets link LLVM's unwinder too.
+        section "LLVM libunwind (Linux agents), under the Apache License 2.0 with the LLVM exceptions"
+        cat "$library/compiler-builtins/LICENSE.txt"
+    } >"$output.pending"
+    mv "$output.pending" "$output"
+    exit 0
+fi
+platform=macos
+output=.build/licenses/Licenses.txt
+native=.build/macos-native/prefix/share/licenses
+targets="--target aarch64-apple-darwin"
+if [ "${1:-}" = --linux ]; then
+    platform=linux
+    output=.build/licenses/linux/Licenses.txt
+    native=
+    targets="--target aarch64-unknown-linux-gnu --target x86_64-unknown-linux-gnu"
+fi
+spdx=${output%.txt}.spdx
+firmware=.build/firmware
+pcnet=src/vmm/src/device/network/pcnet.rs
+tessellator=src/graphics/shader/msl/tessellator.metal
+
+for path in ${native:+"$native"} "$firmware/edk2-licenses.txt" "$firmware/seabios-licenses.txt"; do
+    if [ ! -e "$path" ]; then
+        echo "Missing $path; run make deps and make firmware first." >&2
+        exit 66
+    fi
+done
+# The firmware's notices come from its build, which names the files they
+# describe; firmware built since, or changed by hand, fails packaging.
+if ! (cd "$firmware" && shasum -a 256 --quiet -c edk2-licenses.sha256 seabios-licenses.sha256); then
+    echo "The firmware in $firmware differs from the build its notices describe; run make firmware." >&2
+    exit 65
+fi
+
+digest=$({
+    cargo about --version
+    rustc --version
+    printf '%s\n' "$platform"
+    # Target dependencies and features can change without changing Cargo.lock.
+    {
+        find Cargo.toml Cargo.lock LICENSE-APACHE LICENSE-GPL script/generate-licenses script/licenses \
+            "$firmware"/edk2-licenses.* "$firmware"/seabios-licenses.* "$pcnet" "$svga3d" "$tessellator" ${native:+"$native"} -type f -exec shasum -a 256 {} +
+        find src tests -type d -name .build -prune -o -name Cargo.toml -type f -exec shasum -a 256 {} +
+    } | LC_ALL=C sort
+} | shasum -a 256 | awk '{print $1}')
+if [ -f "$output" ] && [ "$(cat "$output.sha256" 2>/dev/null)" = "$digest" ]; then
+    exit 0
+fi
+
+mkdir -p "$(dirname -- "$output")"
+{
+    thufur "Thufur's virtual machine monitor and the network, configuration, command-line and firmware-build components around it are licensed under the Apache License, version 2.0. Everything else, including this app, its virtual machine manager, graphics, guest drivers and Thufur Tools, is licensed under the GNU General Public License, version 3 or later. The app combines both, so it is distributed as a whole under the GPL." \
+        LICENSE-APACHE LICENSE-GPL
+    section "Rust crates"
+    # shellcheck disable=SC2086 # Each target is its own pair of words.
+    about --workspace $targets script/licenses/template.hbs
+    rust_std_notices
+    section "PCnet register behavior (from QEMU's pcnet.c)"
+    excerpt "$pcnet" '^//! Copyright' '^//! SOFTWARE OR THE USE'
+    printf '\n'
+    vmware_notice
+    section "D3D11 tessellator (from Microsoft's reference), under the Creative Commons Attribution 4.0 International license, https://creativecommons.org/licenses/by/4.0/"
+    excerpt "$tessellator" '^// Adapted from' 'Xbox mode\.$'
+    printf '\n'
+    if [ -n "$native" ]; then
+        section "Native libraries"
+        for library in "$native"/*; do
+            printf -- '--------------------------------------------------------------------------------\n%s\n\n' \
+                "$(basename -- "$library")"
+            cat "$library"/*
+            printf '\n'
+        done
+    fi
+    section "EDK2 (UEFI firmware)"
+    cat "$firmware/edk2-licenses.txt"
+    printf '\n'
+    section "SeaBIOS and SeaVGABIOS (BIOS firmware)"
+    cat "$firmware/seabios-licenses.txt"
+} >"$output.pending"
+if [ "$platform" = linux ]; then
+    # Thufur, the PCnet behavior and the SVGA numbers, the tessellator, the
+    # firmware and Rust's compiler-builtins, then the crates.
+    {
+        printf '%s\n' GPL-3.0-or-later Apache-2.0 MIT CC-BY-4.0 BSD-2-Clause-Patent LGPL-3.0-only \
+            'Apache-2.0 WITH LLVM-exception'
+        # shellcheck disable=SC2086
+        about --workspace $targets --format json | jq -r '.licenses[].id'
+        rust_std --format json | jq -r '.licenses[].id'
+    } >"$spdx.ids"
+    LC_ALL=C sort -u "$spdx.ids" | awk 'NR > 1 { printf " AND " } { printf "%s", $0 } END { print "" }' >"$spdx"
+    rm "$spdx.ids"
+fi
+mv "$output.pending" "$output"
+printf '%s\n' "$digest" >"$output.sha256"

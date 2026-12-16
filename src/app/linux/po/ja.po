@@ -1,0 +1,877 @@
+# Japanese translation of Thufur.
+
+msgid ""
+msgstr ""
+"Project-Id-Version: thufur\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Unable to Open Library"
+msgstr "ライブラリを開けません"
+
+msgid "_Quit"
+msgstr "終了する"
+
+msgid "The data folder is unknown."
+msgstr "データフォルダーが見つかりません。"
+
+msgid "The app’s folder is unknown."
+msgstr "アプリのフォルダーが見つかりません。"
+
+msgid "The app’s firmware is missing."
+msgstr "アプリのファームウェアがありません。"
+
+
+msgid "No Virtual Machines"
+msgstr "仮想マシンがありません"
+
+msgid "_Open…"
+msgstr "開く…"
+
+msgid "Stopped"
+msgstr "停止"
+
+msgid "Starting…"
+msgstr "起動中…"
+
+msgid "Running"
+msgstr "実行中"
+
+msgid "Paused"
+msgstr "一時停止"
+
+msgid "Saving…"
+msgstr "保存中…"
+
+msgid "Saved"
+msgstr "保存済み"
+
+msgid "Shutting Down…"
+msgstr "終了中…"
+
+msgid "Open Virtual Machine"
+msgstr "仮想マシンを開く"
+
+msgid "Pausing…"
+msgstr "一時停止中…"
+
+msgid "Resuming…"
+msgstr "再開中…"
+
+msgid "Moving to Trash…"
+msgstr "ゴミ箱へ移動中…"
+
+msgid "Copying…"
+msgstr "コピー中…"
+
+msgid "Moving…"
+msgstr "移動中…"
+
+msgid "Other"
+msgstr "その他"
+
+msgid "Bridged"
+msgstr "ブリッジ"
+
+msgid "Failed"
+msgstr "失敗"
+
+msgid "Unavailable"
+msgstr "利用できません"
+
+msgid "Try Again"
+msgstr "再試行"
+
+msgid "Session"
+msgstr "セッション"
+
+msgid "Operating System"
+msgstr "オペレーティングシステム"
+
+msgid "Host Name"
+msgstr "ホスト名"
+
+msgid "IP Address"
+msgstr "IP アドレス"
+
+msgid "Tools"
+msgstr "ツール"
+
+msgid "Hardware"
+msgstr "ハードウェア"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "{count} ({architecture})"
+msgstr "{count}（{architecture}）"
+
+msgid "Memory"
+msgstr "メモリ"
+
+msgid "Network"
+msgstr "ネットワーク"
+
+msgid "Storage"
+msgstr "ストレージ"
+
+msgid "Location"
+msgstr "場所"
+
+msgid "Disk"
+msgstr "ディスク"
+
+msgid "CD/DVD"
+msgstr "CD/DVD"
+
+msgid "Floppy Disk"
+msgstr "フロッピーディスク"
+
+msgid "USB Devices"
+msgstr "USB デバイス"
+
+msgid "Ports"
+msgstr "ポート"
+
+msgid "Virtual Machine {port}"
+msgstr "仮想マシン {port}"
+
+msgid "Search"
+msgstr "検索"
+
+msgid "Search for a virtual machine…"
+msgstr "仮想マシンを検索…"
+
+msgid "Main Menu"
+msgstr "メインメニュー"
+
+msgid "_About Thufur"
+msgstr "Thufur について"
+
+msgid "Unable to Complete the Action"
+msgstr "操作を完了できません"
+
+msgid "_Close"
+msgstr "閉じる"
+
+msgid "_Cancel"
+msgstr "キャンセル"
+
+msgid "Force Shut Down “{name}”?"
+msgstr "“{name}”を強制終了しますか?"
+
+msgid "Unsaved changes may be lost."
+msgstr "保存されていない変更は失われる可能性があります。"
+
+msgid "_Force Shut Down"
+msgstr "強制終了"
+
+msgid "Reset “{name}”?"
+msgstr "“{name}”をリセットしますか?"
+
+msgid "_Reset"
+msgstr "リセット"
+
+msgid "Discard the Saved State of “{name}”?"
+msgstr "“{name}”の保存した状態を破棄しますか?"
+
+msgid "The virtual machine will start from its disk next time."
+msgstr "仮想マシンは次回ディスクから起動します。"
+
+msgid "_Discard"
+msgstr "破棄"
+
+msgid "Move “{name}” to Trash?"
+msgstr "“{name}”をゴミ箱へ移動しますか?"
+
+msgid "The virtual machine and its files will be moved to the trash."
+msgstr "仮想マシンとそのファイルがゴミ箱へ移動されます。"
+
+msgid "_Move to Trash"
+msgstr "ゴミ箱へ移動する"
+
+msgid "“{name}” Matches an Unavailable Virtual Machine"
+msgstr "“{name}”は使用できない仮想マシンと同じです"
+
+msgid "If you moved the virtual machine here, replace the unavailable one. If this is a copy, keep both. The copy gets an identity of its own."
+msgstr "仮想マシンをここに移動した場合は、使用できない方を置き換えてください。コピーの場合は両方とも残してください。コピーには独自の識別情報が割り当てられます。"
+
+msgid "_Keep Both"
+msgstr "両方とも残す"
+
+msgid "_Replace"
+msgstr "置き換える"
+
+msgid "_Move"
+msgstr "移動"
+
+msgid "{name} (copy)"
+msgstr "{name}（コピー）"
+
+msgid "Thufur"
+msgstr "Thufur"
+
+msgid "Run other operating systems in virtual machines"
+msgstr "仮想マシンでほかのオペレーティングシステムを実行します"
+
+msgid "virtual machine;vm;emulator;windows;linux;"
+msgstr "virtual machine;vm;emulator;windows;linux;仮想マシン;エミュレーター;"
+
+msgid "Thufur runs other operating systems, old and new, each in a window beside your apps."
+msgstr "Thufur は新旧さまざまなオペレーティングシステムを、アプリの隣のウィンドウでそれぞれ実行します。"
+
+msgid "Add Virtual Machine"
+msgstr "仮想マシンを追加"
+
+msgid "More"
+msgstr "その他"
+
+msgid "No Results Found"
+msgstr "見つかりませんでした"
+
+msgid "Try a different search."
+msgstr "他のキーワードを試してください。"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "_New Virtual Machine…"
+msgstr "新規仮想マシン…"
+
+msgid "_Create"
+msgstr "作成"
+
+msgid "_Save"
+msgstr "保存"
+
+msgid "Quick Setup"
+msgstr "クイックセットアップ"
+
+msgid "New Virtual Machine"
+msgstr "新規仮想マシン"
+
+msgid "General"
+msgstr "全般"
+
+msgid "Integration"
+msgstr "統合"
+
+msgid "Requires Thufur Tools or compatible tools in the virtual machine."
+msgstr "仮想マシンに Thufur Tools または互換ツールが必要です。"
+
+msgid "Name"
+msgstr "名前"
+
+msgid "Device Type"
+msgstr "デバイスの種類"
+
+msgid "Creates a local account during installation, with no network connection or online account needed. Not available for older versions of Windows."
+msgstr "インストール中にローカルアカウントを作成します。ネットワーク接続やオンラインアカウントは不要です。古いバージョンの Windows では使用できません。"
+
+msgid "Available when installing on a new disk."
+msgstr "新しいディスクにインストールする場合に使用できます。"
+
+msgid "Automatic Setup"
+msgstr "自動設定"
+
+msgid "Account Name"
+msgstr "アカウント名"
+
+msgid "Use an account name of 1–20 characters without \" / \\ [ ] : ; | = , + * ? < > @, other than Administrator or Guest."
+msgstr "1〜20 文字で、\" / \\ [ ] : ; | = , + * ? < > @ を含まず、Administrator や Guest 以外のアカウント名を使用してください。"
+
+msgid "Password (Optional)"
+msgstr "パスワード（任意）"
+
+msgid "Architecture"
+msgstr "アーキテクチャ"
+
+msgid "Chipset"
+msgstr "チップセット"
+
+msgid "Secure Boot"
+msgstr "セキュアブート"
+
+msgid "When turned off, the virtual machine won’t have a display."
+msgstr "オフにすると、仮想マシンにディスプレイがなくなります。"
+
+msgid "Display Adapter"
+msgstr "ディスプレイアダプター"
+
+msgid "Automatic"
+msgstr "自動"
+
+msgid "Graphics Memory"
+msgstr "グラフィックスメモリ"
+
+msgid "Adapter Identity"
+msgstr "アダプターの識別情報"
+
+msgid "Audio"
+msgstr "オーディオ"
+
+msgid "Sound Card"
+msgstr "サウンドカード"
+
+msgid "Microphone"
+msgstr "マイク"
+
+msgid "The microphone turns on only while the virtual machine records."
+msgstr "マイクは仮想マシンが録音しているときにのみオンになります。"
+
+msgid "Memory (MiB)"
+msgstr "メモリ（MiB）"
+
+msgid "Creating…"
+msgstr "作成中…"
+
+msgid "Unable to Create the Virtual Machine"
+msgstr "仮想マシンを作成できません"
+
+msgid "Unable to Save the Settings"
+msgstr "設定を保存できません"
+
+msgid "This virtual machine’s architecture differs from this computer’s, so it is emulated and runs more slowly."
+msgstr "この仮想マシンのアーキテクチャはこのコンピューターと異なるため、エミュレートされ、動作が遅くなります。"
+
+msgid "Off"
+msgstr "オフ"
+
+msgid "Both Directions"
+msgstr "双方向"
+
+msgid "This Computer to Virtual Machine"
+msgstr "このコンピューターから仮想マシン"
+
+msgid "Virtual Machine to This Computer"
+msgstr "仮想マシンからこのコンピューター"
+
+msgid "All-Touch ({size})"
+msgstr "フルタッチ（{size}）"
+
+msgid "Keyboard ({size})"
+msgstr "キーボード（{size}）"
+
+msgid "Classic ({size})"
+msgstr "Classic（{size}）"
+
+msgid "Create a virtual machine, or drop one into this window to open it."
+msgstr "仮想マシンを作成するか、このウィンドウにドロップして開きます。"
+
+msgid "Choose an installation image, and Thufur does the rest."
+msgstr "インストールイメージを選択すると、あとは Thufur が行います。"
+
+msgid "Custom Setup"
+msgstr "カスタムセットアップ"
+
+msgid "Choose the hardware, storage, and devices yourself."
+msgstr "ハードウェア、ストレージ、デバイスを自分で選択します。"
+
+msgid "Installation Images"
+msgstr "インストールイメージ"
+
+msgid "All Files"
+msgstr "すべてのファイル"
+
+msgid "Use Custom Setup to create a virtual machine for this operating system."
+msgstr "このオペレーティングシステムの仮想マシンは「カスタムセットアップ」で作成してください。"
+
+msgid "Disk Size (GiB)"
+msgstr "ディスクサイズ（GiB）"
+
+msgid "Boot Order"
+msgstr "起動順序"
+
+msgid "The virtual machine starts from the first of these it can."
+msgstr "仮想マシンは、これらのうち起動できる最初の項目から起動します。"
+
+msgid "Add"
+msgstr "追加"
+
+msgid "Remove"
+msgstr "削除"
+
+msgid "Remove “{name}”?"
+msgstr "“{name}”を削除しますか?"
+
+msgid "It will be moved to the trash when you save."
+msgstr "保存するとゴミ箱に移動されます。"
+
+msgid "_Remove"
+msgstr "削除"
+
+msgid "Size (GiB)"
+msgstr "サイズ（GiB）"
+
+msgid "Used Space"
+msgstr "使用済み領域"
+
+msgid "New Disk"
+msgstr "新規ディスク"
+
+msgid "Change Size"
+msgstr "サイズを変更"
+
+msgid "Disk and Disc Images"
+msgstr "ディスクとディスクイメージ"
+
+msgid "Import"
+msgstr "インポート"
+
+msgid "_Import"
+msgstr "インポート"
+
+msgid "Import “{name}” as a floppy disk or as a disk?"
+msgstr "“{name}”をフロッピーディスクとディスクのどちらとしてインポートしますか?"
+
+msgid "Its size is that of a floppy disk, so it may be either."
+msgstr "フロッピーディスクと同じサイズのため、どちらの可能性もあります。"
+
+msgid "_Disk"
+msgstr "ディスク"
+
+msgid "_Floppy Disk"
+msgstr "フロッピーディスク"
+
+msgid "This chipset supports up to {count} disks."
+msgstr "このチップセットは最大 {count} 台のディスクに対応しています。"
+
+msgid "Network Adapter"
+msgstr "ネットワークアダプター"
+
+msgid "Network Mode"
+msgstr "ネットワークモード"
+
+msgid "Network Interface"
+msgstr "ネットワークインターフェース"
+
+msgid "The virtual machine joins this computer’s network as a separate device."
+msgstr "仮想マシンは独立したデバイスとして、このコンピューターのネットワークに参加します。"
+
+msgid "Connections to these ports of this computer reach the virtual machine."
+msgstr "このコンピューターのこれらのポートへの接続は仮想マシンに届きます。"
+
+msgid "Add Port"
+msgstr "ポートを追加"
+
+msgid "Protocol"
+msgstr "プロトコル"
+
+msgid "Port on This Computer"
+msgstr "このコンピューターのポート"
+
+msgid "Virtual Machine Port"
+msgstr "仮想マシンのポート"
+
+msgid "_Add"
+msgstr "追加"
+
+msgid "Edit Port"
+msgstr "ポートを編集"
+
+msgid "Desktop"
+msgstr "デスクトップ"
+
+msgid "Copied content crosses only while the virtual machine’s window is active."
+msgstr "コピーした内容は、仮想マシンのウィンドウがアクティブなときにのみ受け渡されます。"
+
+msgid "Automatically Adjust Resolution"
+msgstr "解像度を自動調整"
+
+msgid "Clipboard"
+msgstr "クリップボード"
+
+msgid "The items you choose appear in the Thufur folder in the virtual machine."
+msgstr "選択した項目は、仮想マシンの Thufur フォルダーに表示されます。"
+
+msgid "File Sharing"
+msgstr "ファイル共有"
+
+msgid "Add Folder…"
+msgstr "フォルダーを追加…"
+
+msgid "Automation"
+msgstr "オートメーション"
+
+msgid "Allow Commands"
+msgstr "コマンドの実行を許可"
+
+msgid "Lets the command line and agents connected to Thufur run programs in the virtual machine as its signed-in user."
+msgstr "コマンドラインと Thufur に接続したエージェントが、仮想マシンでサインイン中のユーザーとしてプログラムを実行できるようにします。"
+
+msgid "Read Only"
+msgstr "読み出し専用"
+
+msgid "Read & Write"
+msgstr "読み書き"
+
+msgid "_Start"
+msgstr "起動"
+
+msgid "_Restore"
+msgstr "復元"
+
+msgid "_Discard Saved State…"
+msgstr "保存した状態を破棄…"
+
+msgid "_Open"
+msgstr "開く"
+
+msgid "_Pause"
+msgstr "一時停止"
+
+msgid "Res_ume"
+msgstr "再開"
+
+msgid "_Save State"
+msgstr "状態を保存"
+
+msgid "Shut _Down"
+msgstr "終了"
+
+
+
+msgid "Settin_gs"
+msgstr "設定"
+
+msgid "Show in _Files"
+msgstr "ファイルマネージャーで表示"
+
+msgid "Dupl_icate"
+msgstr "複製"
+
+msgid "_Move to…"
+msgstr "指定先へ移動…"
+
+msgid "Move to _Trash"
+msgstr "ゴミ箱へ移動する"
+
+msgid "Move to _Library"
+msgstr "ライブラリに移動"
+
+msgid "Remove from Li_brary"
+msgstr "ライブラリから削除"
+
+msgid "_New Disk…"
+msgstr "新規ディスク…"
+
+msgid "_Import…"
+msgstr "インポート…"
+
+msgid "Change _Size…"
+msgstr "サイズを変更…"
+
+msgid "Move _Up"
+msgstr "上へ移動"
+
+msgid "Move _Down"
+msgstr "下へ移動"
+
+msgid "New Disk ({size})"
+msgstr "新規ディスク（{size}）"
+
+msgid "Disk ({size})"
+msgstr "ディスク（{size}）"
+
+msgid "Imported from “{name}”"
+msgstr "“{name}”からインポート"
+
+
+
+msgid "Add Folder"
+msgstr "フォルダーを追加"
+
+msgid "Select Move Destination"
+msgstr "移動先を選択"
+
+msgid "Quit Thufur?"
+msgstr "Thufur を終了しますか?"
+
+msgid "Save the state or shut down running virtual machines."
+msgstr "実行中の仮想マシンの状態を保存するか、シャットダウンしてください。"
+
+msgid "Shut _Down and Quit"
+msgstr "シャットダウンして終了"
+
+msgid "_Save State and Quit"
+msgstr "状態を保存して終了"
+
+msgid "Floppy Images"
+msgstr "フロッピーディスクイメージ"
+
+msgid "Disc Images"
+msgstr "ディスクイメージ"
+
+msgid "Insert Floppy Image"
+msgstr "フロッピーディスクイメージを挿入"
+
+msgid "Insert Disc Image"
+msgstr "ディスクイメージを挿入"
+
+msgid "_Insert"
+msgstr "挿入"
+
+msgid "_Insert Floppy Image…"
+msgstr "フロッピーディスクイメージを挿入…"
+
+msgid "_Insert Disc Image…"
+msgstr "ディスクイメージを挿入…"
+
+msgid "_Eject"
+msgstr "取り出す"
+
+msgid "_Floppy Drive"
+msgstr "フロッピーディスクドライブ"
+
+msgid "_Optical Drive"
+msgstr "光学式ドライブ"
+
+msgid "Press Ctrl+Alt+R to release the pointer"
+msgstr "Ctrl+Alt+R を押してポインターを解放"
+
+msgid "Search logs…"
+msgstr "ログを検索…"
+
+msgid "_Export…"
+msgstr "エクスポート…"
+
+msgid "_Clear…"
+msgstr "消去…"
+
+msgid "Logs"
+msgstr "ログ"
+
+msgid "No Selection"
+msgstr "選択なし"
+
+msgid "No Logs"
+msgstr "ログなし"
+
+msgid "{count} times"
+msgstr "{count}回"
+
+msgid "JSON Lines"
+msgstr "JSON Lines"
+
+msgid "Export Logs"
+msgstr "ログをエクスポート"
+
+msgid "_Export"
+msgstr "エクスポート"
+
+msgid "Clear Logs?"
+msgstr "ログを消去しますか?"
+
+msgid "The records can’t be recovered."
+msgstr "消去したログは復元できません。"
+
+msgid "_Clear"
+msgstr "消去"
+
+msgid "_Logs"
+msgstr "ログ"
+
+msgid "Show _Logs"
+msgstr "ログを表示"
+
+msgid "Start"
+msgstr "起動"
+
+msgid "Restore"
+msgstr "復元"
+
+msgid "Resume"
+msgstr "再開"
+
+msgid "Open"
+msgstr "開く"
+
+msgid "“{name}”"
+msgstr "“{name}”"
+
+msgid "Agent"
+msgstr "エージェント"
+
+msgid "Used by {agent}"
+msgstr "{agent}が使用中"
+
+msgid "{agent} started this virtual machine in the background."
+msgstr "{agent}がこの仮想マシンをバックグラウンドで起動しました。"
+
+msgid "Use Physical Resolution"
+msgstr "物理解像度を使用"
+
+msgid "Give virtual machines the display’s pixels rather than its scaled size"
+msgstr "スケーリング後のサイズではなくディスプレイの実際のピクセルを仮想マシンに使用"
+
+msgid "Smooth Scaling"
+msgstr "スムーズなサイズ調整"
+
+msgid "Scaling"
+msgstr "サイズ調整"
+
+msgid "Display"
+msgstr "ディスプレイ"
+
+msgid "Always"
+msgstr "常に"
+
+msgid "While Thufur Is Open"
+msgstr "Thufur が開いているとき"
+
+msgid "Never"
+msgstr "しない"
+
+msgid "Allow External Agents"
+msgstr "外部エージェントを許可"
+
+msgid "Model Context Protocol"
+msgstr "モデルコンテキストプロトコル"
+
+msgid "Control whether external agents can use Thufur through MCP."
+msgstr "外部エージェントが MCP 経由で Thufur を使用できるかどうかを制御します。"
+
+msgid "Connected Agents"
+msgstr "接続済みのエージェント"
+
+msgid "_Copy Setup Prompt"
+msgstr "設定プロンプトをコピー"
+
+msgid "Connect an Agent"
+msgstr "エージェントを接続"
+
+msgid "Paste the setup prompt into your agent to connect it."
+msgstr "設定プロンプトをエージェントにペーストすると接続できます。"
+
+msgid "Copied"
+msgstr "コピーしました"
+
+msgid "Intelligence"
+msgstr "インテリジェンス"
+
+msgid "_Disconnect"
+msgstr "切断"
+
+msgid "_Preferences"
+msgstr "設定"
+
+msgid "_Enable"
+msgstr "有効にする"
+
+msgid "_Edit…"
+msgstr "編集…"
+
+msgid "_File Sharing"
+msgstr "ファイル共有"
+
+msgid "This feature isn’t supported by the virtual machine’s operating system."
+msgstr "この機能は仮想マシンのオペレーティングシステムでサポートされていません。"
+
+msgid "Install Thufur _Tools"
+msgstr "Thufur ツールをインストール"
+
+msgid "Update Thufur _Tools"
+msgstr "Thufur ツールをアップデート"
+
+msgid "Install Thufur Tools?"
+msgstr "Thufur ツールをインストールしますか?"
+
+msgid "Thufur Tools work in Windows 8.1 or later and in Linux."
+msgstr "Thufur ツールは Windows 8.1 以降と Linux で動作します。"
+
+msgid "_Continue"
+msgstr "続ける"
+
+msgid "Thufur Tools need to be updated"
+msgstr "Thufur ツールのアップデートが必要です"
+
+msgid "_Power"
+msgstr "電源"
+
+msgid "_Fullscreen"
+msgstr "全画面"
+
+msgid "_View"
+msgstr "表示"
+
+msgid "_Simulate"
+msgstr "シミュレート"
+
+msgid "_Sensors…"
+msgstr "センサー…"
+
+msgid "Sensors"
+msgstr "センサー"
+
+msgid "Ambient Light"
+msgstr "環境光"
+
+msgid "Temperature"
+msgstr "温度"
+
+msgid "Pressure"
+msgstr "気圧"
+
+msgid "Altitude"
+msgstr "高度"
+
+msgid "Object Nearby"
+msgstr "物体の接近"
+
+msgid "Face Detected"
+msgstr "顔を検出"
+
+msgid "In Holster"
+msgstr "ホルスターに収納"
+
+msgid "Orientation"
+msgstr "向き"
+
+msgid "Pitch"
+msgstr "ピッチ"
+
+msgid "Roll"
+msgstr "ロール"
+
+msgid "Yaw"
+msgstr "ヨー"
+
+msgctxt "sensors"
+msgid "_Reset"
+msgstr "リセット"
+
+msgid "Volume Down"
+msgstr "音量を下げる"
+
+msgid "Volume Up"
+msgstr "音量を上げる"
+
+msgid "Play/Pause"
+msgstr "再生/一時停止"
+
+msgid "Home"
+msgstr "ホーム"
+
+msgid "Back"
+msgstr "戻る"
+
+msgid "Menu"
+msgstr "メニュー"
+
+msgid "_Disks"
+msgstr "ディスク"
+
+msgid "Licenses"
+msgstr "ライセンス"
+
+msgid "_USB Devices"
+msgstr "USB デバイス"
+
+msgid "No USB Devices"
+msgstr "USB デバイスがありません"
+
+msgid "USB Device {vendor}:{product}"
+msgstr "USB デバイス {vendor}:{product}"
