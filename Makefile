@@ -16,7 +16,7 @@ PORTABLE_CRATES = thufur-svga thufur-shader thufur-svga-device thufur-device-hos
     thufur-vmm-protocol thufur-network thufur-guest thufur-guest-protocol
 LINUX_CRATES = thufur-translator thufur-arm64 thufur-x86 thufur-manager thufur-vmm thufur thufur-svga-adapter thufur-mcp
 
-.PHONY: help deps firmware metal thufur app install-linux driver tools-image package-linux release upload dmg \
+.PHONY: help deps firmware metal thufur app install-linux driver tools-image package-linux sign-linux release upload dmg \
     format check-format check check-metal check-vulkan check-vmm check-manager check-app check-driver check-targets
 
 help:
@@ -44,6 +44,8 @@ tools-image: ## Make the Thufur Tools image from the driver build
 
 package-linux: ## Package the Linux app as RPM and Debian packages (LINUX_ARCH=amd64 for x86-64)
 	script/package-linux
+sign-linux: ## Sign the Linux packages with the release key
+	script/sign-linux
 release: ## Archive and export the App Store build
 	script/release export
 upload: ## Send the exported build to App Store Connect

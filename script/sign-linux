@@ -1,0 +1,15 @@
+#!/bin/sh
+# Sign this version's Linux packages with the release key. An RPM carries its
+# signature, and a Debian package, whose signature apt wouldn't check, gets a
+# .asc beside it.
+set -eu
+cd "$(dirname -- "$0")/../.build/packages"
+key=7E74A808538D788CA00F8B10592071B76226AF99
+version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' ../../Cargo.toml)
+# gpg asks for the passphrase on the terminal it is told.
+export GPG_TTY="$(tty)"
+rpmsign --define "__gpg $(command -v gpg)" --key-id "$key" --resign \
+    "thufur-$version-1.aarch64.rpm" "amd64/thufur-$version-1.x86_64.rpm"
+for package in "thufur_$version-1_arm64.deb" "amd64/thufur_$version-1_amd64.deb"; do
+    gpg --yes --local-user "$key" --armor --detach-sign "$package"
+done

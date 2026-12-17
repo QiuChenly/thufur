@@ -1,10 +1,10 @@
 #!/bin/sh
 # Package the Linux app for this machine's architecture as an RPM and a
-# Debian package with their checksums in OUT, by default .build/packages:
-# script/install-linux installs under /usr in a staging tree, which rpmbuild
-# and dpkg-deb wrap. The binaries need the build system's glibc or a later
-# one, so a release is packaged from macOS, which builds in a container of
-# the oldest distribution the packages support.
+# Debian package in OUT, by default .build/packages: script/install-linux
+# installs under /usr in a staging tree, which rpmbuild and dpkg-deb wrap.
+# The binaries need the build system's glibc or a later one, so a release is
+# packaged from macOS, which builds in a container of the oldest distribution
+# the packages support.
 set -eu
 out=${OUT:-.build/packages}
 if [ "$(uname -s)" = Darwin ]; then
@@ -115,4 +115,3 @@ Description: $summary
  Thufur runs Windows, Linux and other operating systems in virtual machines.
 EOF
 dpkg-deb --root-owner-group -Zxz --build "$stage" "$out/thufur_$version-1_$deb_arch.deb"
-(cd "$out" && sha256sum "thufur-$version-1.$arch.rpm" "thufur_$version-1_$deb_arch.deb" >SHA256SUMS)
