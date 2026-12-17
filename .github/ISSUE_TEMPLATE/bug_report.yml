@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in Thufur doesn't work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please [search the existing issues](https://github.com/zhs852/thufur/issues?q=is%3Aissue) first, and check the [compatibility page](https://thufur.zhs.moe/compatibility) for what each platform supports.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Give the steps that reproduce it, what you expected and what happened instead. You can drop screenshots or a recording here.
+      placeholder: |
+        1. Start the virtual machine
+        2. ...
+
+        Expected:
+        Actual:
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Thufur version
+      description: Shown in About Thufur, or by `thufur --version`. For your own build, add the commit.
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where did you get Thufur?
+      options:
+        - App Store
+        - GitHub Releases
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Your computer
+      description: The model, operating system and version. If it isn't a Mac, add the GPU.
+      placeholder: MacBook Pro M5, macOS 27.2
+    validations:
+      required: true
+  - type: input
+    id: guest
+    attributes:
+      label: Operating system in the virtual machine
+      description: Its version and architecture, and whether Thufur Tools is installed. Leave it empty if the problem isn't in a virtual machine.
+      placeholder: Windows 11 25H2, Arm64, with Thufur Tools
+  - type: upload
+    id: logs
+    attributes:
+      label: Logs
+      description: If Thufur showed an error or the virtual machine stopped by itself, right-click the virtual machine in the library, choose **Show Logs**, then share or export the log. Compress it before uploading.
+    validations:
+      accept: ".zip,.gz,.log,.txt,.json"

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature request
+    url: https://github.com/zhs852/thufur/discussions/new?category=ideas
+    about: Suggest something Thufur should do, in the Ideas discussions
+  - name: Question
+    url: https://github.com/zhs852/thufur/discussions/new?category=q-a
+    about: Ask how to do something or get help with a virtual machine

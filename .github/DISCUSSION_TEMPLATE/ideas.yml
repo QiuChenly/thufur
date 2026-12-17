@@ -1,0 +1,17 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search the existing ideas first, and vote for yours if it's already there.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you need?
+      description: Describe what you're trying to do and what gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: What do you do now?
+      description: A workaround, or another app that does this well.

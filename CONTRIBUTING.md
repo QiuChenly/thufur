@@ -4,7 +4,7 @@ Every commit must agree to the [Contributor License Agreement](#cla) below.
 
 ## What to contribute
 
-Thufur takes bug fixes, compatibility fixes for guests and hosts, and corrections to its documentation and translations. It doesn't take new features as contributions for now, so open a feature request that describes what you need. For a fix of more than a few lines, open an issue first to agree on the approach.
+Thufur takes bug fixes, compatibility fixes for guests and hosts, and corrections to its documentation and translations. It doesn't take new features as contributions for now, so start a discussion that describes what you need. For a fix of more than a few lines, open an issue first to agree on the approach.
 
 ## Building and testing
 

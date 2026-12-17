@@ -26,7 +26,7 @@ The [compatibility page](https://thufur.zhs.moe/compatibility) shows what each p
 
 ## Contributing
 
-Bug fixes are welcome. For a new feature, open a request instead of a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) covers building, testing and the contributor license agreement, [ARCHITECTURE.md](ARCHITECTURE.md) the design, and [SECURITY.md](SECURITY.md) reporting vulnerabilities.
+Bug fixes are welcome. For a new feature, start a discussion instead of opening a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) covers building, testing and the contributor license agreement, [ARCHITECTURE.md](ARCHITECTURE.md) the design, and [SECURITY.md](SECURITY.md) reporting vulnerabilities.
 
 ## License
 
