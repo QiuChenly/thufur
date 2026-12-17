@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Thufur is a virtual machine app for macOS and Linux with its own VMM. [ARCHITECTURE.md](ARCHITECTURE.md) maps the source tree, [CONTRIBUTING.md](CONTRIBUTING.md) covers building, commits and licensing, and [tests/README.md](tests/README.md) lists the suites.
+Thufur is a cross-platform virtual machine app with its own VMM. [ARCHITECTURE.md](ARCHITECTURE.md) maps the source tree, [CONTRIBUTING.md](CONTRIBUTING.md) covers building, commits and licensing, and [tests/README.md](tests/README.md) lists the suites.
 
 ## Commands
 

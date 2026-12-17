@@ -1,10 +1,6 @@
 <!--
 Thufur takes fixes but no new features for now. Start a discussion
 under Ideas for those instead.
-
-End every commit message with this trailer, which accepts the CLA:
-
-CLA: I agree to CONTRIBUTING.md#cla
 -->
 
 ## What does this change?

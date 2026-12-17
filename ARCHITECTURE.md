@@ -1,13 +1,13 @@
 # Architecture
 
-Thufur is an app for macOS and Linux and a command line over one virtual machine monitor of its own. Hypervisor.framework and KVM run guests on matching hardware, and Thufur's translator runs the rest. Windows guests draw through VMware's SVGA devices or Thufur's own display driver, and the host renders with Metal on macOS and Vulkan on Linux. Thufur Tools connect a running guest to the host's desktop.
+Thufur is a cross-platform app and a command line over one virtual machine monitor of its own. Hypervisor.framework and KVM run guests on matching hardware, and Thufur's translator runs the rest. Windows guests draw through VMware's SVGA devices or Thufur's own display driver, and the host renders with Metal on macOS and Vulkan elsewhere. Thufur Tools connect a running guest to the host's desktop.
 
 ## Source tree
 
 | Path | Crate | Role |
 | --- | --- | --- |
 | `src/app/macos` | | The app, in Swift, which links the manager |
-| `src/app/linux` | `thufur-app` | The app on Linux, in GTK 4 and libadwaita, which links the manager |
+| `src/app/linux` | `thufur-linux` | The app on Linux, in GTK 4 and libadwaita, which links the manager |
 | `src/cli` | `thufur` | The command line, and the worker process the app starts for each machine |
 | `src/manager` | `thufur-manager` | The app's machine library and sessions: starting workers, saved state, logs, displays and Thufur Tools |
 | `src/config` | `thufur-config` | The machine format both front ends share: `config.toml`, its defaults and validation, and the bundle's layout |
@@ -24,7 +24,7 @@ Thufur is an app for macOS and Linux and a command line over one virtual machine
 | `src/graphics/shader` | `thufur-shader` | Direct3D shader bytecode, SM1 to SM5, to Metal Shading Language and SPIR-V |
 | `src/graphics/metal` | | The Metal backend, in Objective-C, loaded by the device |
 | `src/graphics/adapter` | `thufur-svga-adapter` | Registers the SVGA device with the VMM |
-| `src/driver/display` | | The ARM64 and x64 Windows display driver: a WDDM kernel-mode driver and the D3D9, D3D10/11 and D3D12 user-mode drivers |
+| `src/driver/display` | `thufur-kmd`, `thufur-umd` | The ARM64 and x64 Windows display driver: a WDDM kernel-mode driver and the D3D9, D3D10/11 and D3D12 user-mode drivers |
 | `src/driver/dxil` | `thufur-dxil` | DXIL, the SM6 shader format of D3D12, as the SM5.1 tokens the device validates and translates |
 | `src/driver/protocol` | `thufur-driver-protocol` | The display device's contract, shared by the device and the driver |
 | `src/driver/network` | `thufur-net` | The Windows vmxnet3 network driver |
@@ -33,9 +33,9 @@ Thufur is an app for macOS and Linux and a command line over one virtual machine
 | `src/guest/desktop` | `thufur-desktop` | The host desktop's side: pasteboard, drags, windows and Now Playing |
 | `src/guest/agent` | `thufur-agent` | The Thufur Tools agent that runs in Windows and Linux guests |
 | `src/firmware` | | Patches and additions for the EDK2 and SeaBIOS firmware builds |
-| `tests` | | Device suites, guest test programs and the saved-format fixtures |
+| `tests` | `thufur-device-host` | Device suites, guest test programs and the saved-format fixtures |
 
-Dependencies run one way: the app links the manager, the manager and `thufur` link the configuration and Thufur Tools crates, and only `thufur` links the VMM. Nothing below a front end links one.
+Dependencies run one way: the app links the manager, the manager and `thufur` link the configuration and Thufur Tools crates, and only `thufur` and its SVGA adapter link the VMM. Nothing below a front end links one.
 
 ## Processes
 

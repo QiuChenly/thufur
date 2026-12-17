@@ -7,6 +7,7 @@ The device suites are Rust tests that link the [device test host](device-host), 
 | `make check` | Rust workspace, the device suites and the Metal memory pool |
 | `make check-metal` | The same checks under the Metal debug layer, in place of `make check` |
 | `make check-vulkan` | The device suites on Linux with Vulkan, in place of `make check`'s |
+| `make check-vmm` | The VMM and its devices, booting the firmware |
 | `make check-manager` | VM configuration/packages, native lifecycle and Screen Object transport |
 | `make check-app` | Packaged application lifecycle, multiple displays and ARM64/x64 sessions with TPM/Secure Boot |
 

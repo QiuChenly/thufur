@@ -1,6 +1,6 @@
 # Contributing to Thufur
 
-Every commit must agree to the [Contributor License Agreement](#cla) below.
+By submitting a contribution, you accept the [Contributor License Agreement](#cla) below.
 
 ## What to contribute
 
@@ -8,25 +8,35 @@ Thufur takes bug fixes, compatibility fixes for guests and hosts, and correction
 
 ## Building and testing
 
-You need an Apple Silicon Mac with Xcode, the Rust toolchain that [`rust-toolchain.toml`](rust-toolchain.toml) pins, Docker for the native dependencies, the firmware and the Windows drivers, and `shfmt` and [cargo-about](https://github.com/EmbarkStudios/cargo-about) from Homebrew. Run `make` to list the targets. Start with `make deps`, which fetches the crates and builds the pinned native dependencies, since every other target builds offline. `make firmware` builds the UEFI and BIOS firmware.
+Run `make` to list the targets. You need Docker, which builds the firmware, and [rustup](https://rustup.rs), which installs the toolchain and cross targets that [`rust-toolchain.toml`](rust-toolchain.toml) names.
 
-- `make check` builds the Metal backend, then tests the workspace and the device on it. `make check-metal` runs the same checks under Metal's validation, in place of `make check`.
-- `make check-vmm`, `make check-manager` and `make check-app` test the VMM, the VM library and the app.
-- `make thufur` builds the `thufur` command, which runs machines without the app and needs no developer account. `make app` signs with the maintainer's team and entitlements that Apple grants to each developer.
-- `make check-targets` checks that the crates without host code still build for Linux on ARM64 and x86-64 and Windows on x86-64.
-- `make package-linux` builds the Linux packages in an Ubuntu 24.04 container, with the third-party notices. `LINUX_ARCH=amd64` builds the x86-64 ones on macOS. On Linux, `make install-linux` builds and installs the app.
-- `make driver` cross-builds the Windows drivers, as [`src/driver/README.md`](src/driver/README.md) describes, and the guest test programs in [`tests/README.md`](tests/README.md).
-- Before sending a change, run `make format`, `make check-format` and `cargo clippy --workspace --all-targets --offline --locked -- -D warnings`.
+### macOS
+
+You also need an Apple Silicon Mac with Xcode 27 or later, and `shfmt` and [cargo-about](https://github.com/EmbarkStudios/cargo-about) from Homebrew.
+
+- `make deps` fetches the crates and builds the pinned native dependencies. Run it first.
+- `make firmware` builds the UEFI and BIOS firmware, which machines, `make check-vmm` and `make check-manager` need.
+- `make check` tests the workspace and the device on Metal. `make check-metal` runs the same checks under Metal's validation, so one of the two is enough.
+- `make check-vmm`, `make check-manager` and `make check-app` test the VMM, the VM library and the app. Only `make app` needs the maintainer's signing team.
+- `make check-targets` checks the code for Linux and Windows.
+- `make metal thufur` builds the `thufur` command, which runs machines without the app.
+- `make driver` builds the Windows drivers and the [guest test programs](tests/README.md) with files from the Enterprise WDK, which [`src/driver/README.md`](src/driver/README.md) lists.
+
+### Linux
+
+You also need the packages that [`script/linux/Dockerfile`](script/linux/Dockerfile) installs on Ubuntu 24.04, or your distribution's equivalents with GTK 4.14 and libadwaita 1.5 or later, plus `jq` and cargo-about. The firmware builds in an ARM64 container, so Docker on x86-64 must be able to run ARM64 images.
+
+Run `cargo fetch --locked` and `make firmware`, then `make install-linux` to build the app and install it under `~/.local`. `make check-vulkan` tests the device on Vulkan.
+
+### Before sending a change
+
+Run `make format`, `make check-format` and `cargo clippy --all-targets`, and fix every warning. The first two use Xcode's formatters, so outside macOS run `cargo fmt --all` in their place.
 
 Add a test only when a change could regress unnoticed and no existing test covers it, and prefer extending an existing test. A change to how a guest behaves also needs a check on a real guest, since compiling alone does not show compatibility.
 
 ## Commits
 
-Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, such as `fix(vmm): …` or `feat(app): …`, with one coherent change per commit. End each commit message with this trailer, which accepts the CLA for that commit and which [`script/check-cla`](script/check-cla) checks:
-
-```text
-CLA: I agree to CONTRIBUTING.md#cla
-```
+Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, such as `fix(vmm): …` or `feat(app): …`, with one coherent change per commit.
 
 ## Licensing
 
@@ -44,6 +54,6 @@ This Contributor License Agreement is adapted from the Apache Software Foundatio
 6. **No other obligations.** You are not expected to provide support for Your Contributions, except to the extent You wish to. Unless required by applicable law or agreed to in writing, You provide Your Contributions on an "AS IS" basis, without warranties or conditions of any kind, either express or implied, including any warranties or conditions of title, non-infringement, merchantability or fitness for a particular purpose.
 7. **Work that is not Yours.** If You wish to submit work that is not Your original creation, submit it separately from any Contribution, identifying its source and any license or other restriction, including related patents, trademarks and license agreements, of which You are personally aware, and conspicuously marking it as "Submitted on behalf of a third party: [named here]".
 8. **Changes.** You agree to notify the Maintainer of any facts or circumstances of which You become aware that would make these representations inaccurate in any respect.
-9. **Acceptance.** You accept this agreement for a commit by including the trailer `CLA: I agree to CONTRIBUTING.md#cla` in its message, and for any other Contribution by submitting it after accepting it for a commit. The commit's author name and email identify You.
+9. **Acceptance.** You accept this agreement, as it stands in Thufur's repository at the time, by submitting a Contribution. The account that submits it, and the author name and email of any commits in it, identify You.
 
 Questions about this agreement go to the maintainer at i@zhs.moe.
