@@ -87,6 +87,19 @@ static inline id<MTLLibrary> builtin_library(id<MTLDevice> device,
     return library;
 }
 
+/* Heap placement and address windows must agree on sparse support. Older
+ * SDKs have the heap descriptors but cannot query the device capability. */
+API_AVAILABLE(macos(26.4))
+static inline BOOL placement_sparse(id<MTLDevice> device)
+{
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 260400
+    return device.supportsPlacementSparse;
+#else
+    (void)device;
+    return NO;
+#endif
+}
+
 /* Whether fragment functions read their color targets in raster order, as
  * Apple GPUs' tile memory lets them: programmable blending and forced logic
  * ops run in place there, and through a capture pass elsewhere. */

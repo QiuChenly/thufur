@@ -26,7 +26,7 @@ static void *segment_create(void *opaque, uint64_t bytes, void **cpu)
         /* D3D11 has no barriers, and placed textures are its render targets. */
         descriptor.hazardTrackingMode = MTLHazardTrackingModeTracked;
         if (@available(macOS 26.4, *)) {
-            if (r->device.supportsPlacementSparse) {
+            if (placement_sparse(r->device)) {
                 descriptor.maxCompatiblePlacementSparsePageSize =
                     MTLSparsePageSize64;
             }

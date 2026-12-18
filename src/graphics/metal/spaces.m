@@ -15,7 +15,7 @@ static uint32_t window_bits(void *opaque)
 {
     MetalContext *r = (__bridge MetalContext *)opaque;
     if (@available(macOS 26.4, *)) {
-        if (r && r->device.supportsPlacementSparse) {
+        if (r && placement_sparse(r->device)) {
             uint32_t bits = WINDOW_BITS_MAX;
             while (bits > 24 && (1ull << bits) > r->device.maxBufferLength) {
                 bits--;

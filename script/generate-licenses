@@ -69,11 +69,17 @@ about() {
     cargo about generate --locked --fail -c script/licenses/thufur-licenses.toml "$@"
 }
 
+# Native desktop builds may select different crates on Intel Macs.
+mac_target=aarch64-apple-darwin
+if [ "$(uname -sm)" = 'Darwin x86_64' ]; then
+    mac_target=x86_64-apple-darwin
+fi
+
 # Every binary links Rust's standard library, whose manifest needs a nightly
 # feature. Windows adds only Rust's own windows-link, which names no license.
 rust_std() {
     RUSTC_BOOTSTRAP=1 about -m "$library/std/Cargo.toml" --features backtrace \
-        --target aarch64-apple-darwin --target aarch64-unknown-linux-musl "$@"
+        --target "$mac_target" --target aarch64-unknown-linux-musl "$@"
 }
 
 rust_std_notices() {
@@ -106,7 +112,7 @@ fi
 platform=macos
 output=.build/licenses/Licenses.txt
 native=.build/macos-native/prefix/share/licenses
-targets="--target aarch64-apple-darwin"
+targets="--target $mac_target"
 if [ "${1:-}" = --linux ]; then
     platform=linux
     output=.build/licenses/linux/Licenses.txt
@@ -134,7 +140,7 @@ fi
 digest=$({
     cargo about --version
     rustc --version
-    printf '%s\n' "$platform"
+    printf '%s\n' "$platform" "$targets"
     # Target dependencies and features can change without changing Cargo.lock.
     {
         find Cargo.toml Cargo.lock LICENSE-APACHE LICENSE-GPL script/generate-licenses script/licenses \

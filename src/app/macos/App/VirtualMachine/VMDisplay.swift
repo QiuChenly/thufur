@@ -389,8 +389,6 @@ final class DisplayView: NSView {
     let pixels = physicalResolution ? convertToBacking(bounds.size) : bounds.size
     let fixed =
       physicalResolution ? screen.convertRectToBacking(screen.frame).size : screen.frame.size
-    let scaleX = frame.map { pixels.width / Double($0.width) } ?? 1
-    let scaleY = frame.map { pixels.height / Double($0.height) } ?? 1
     var changed = false
     func report(_ head: UInt32, width: Double, height: Double) {
       // A fixed recommendation keeps the monitor connected without replacing
@@ -409,6 +407,9 @@ final class DisplayView: NSView {
       changed = true
     }
     if let frame, !frame.heads.isEmpty {
+      // All heads share the scale of the combined framebuffer.
+      let scaleX = Double(pixels.width) / Double(frame.width)
+      let scaleY = Double(pixels.height) / Double(frame.height)
       for head in frame.heads {
         report(head.id, width: Double(head.width) * scaleX, height: Double(head.height) * scaleY)
       }

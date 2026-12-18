@@ -18,7 +18,17 @@ shift 3
 
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 mkdir -p "$project_root/.build/firmware"
-docker run --rm --platform linux/arm64 "$@" \
+# Use a native container on Intel Macs, where the engine cannot keep both
+# architectures under the same manifest digest. Only EDK2 builds ARM code.
+platform=linux/arm64
+if [ "$(uname -sm)" = 'Darwin x86_64' ]; then
+    platform=linux/amd64
+    if [ "$name" = build-firmware ] && [ "$arguments" != --keys ]; then
+        packages="$packages gcc-aarch64-linux-gnu"
+        set -- -e GCC5_AARCH64_PREFIX=aarch64-linux-gnu- "$@"
+    fi
+fi
+docker run --rm --platform "$platform" "$@" \
     -v "$project_root/src/firmware:/overlay:ro" \
     -v "$project_root/script:/script:ro" -v "$project_root/.build/firmware:/out" \
     "$image" sh -ec '
