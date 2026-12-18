@@ -539,6 +539,10 @@ pub enum Request {
     /// or lets that follow how short of memory the host is again, as it
     /// does from the start.
     Reclaim(Option<u64>),
+    /// Read the session's Ethernet counters without requiring guest tools.
+    NetworkStats,
+    /// The user's cable switch, independent of physical host link changes.
+    ConnectNetwork(bool),
 }
 
 /// The viewport a fresh machine's first head starts with, in pixels, where
@@ -580,6 +584,13 @@ pub enum Event {
     /// The guest put the machine to sleep, or it woke: a key press, a click or
     /// the power button wakes it.
     Asleep(bool),
+    /// Guest-facing byte totals and effective link state at the time of the request.
+    NetworkStats {
+        received: u64,
+        sent: u64,
+        linked: bool,
+        connected: bool,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

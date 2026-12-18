@@ -295,6 +295,8 @@ fn requests() -> Vec<Request> {
         Request::DesktopPaced(false),
         Request::NetworkCable(true),
         Request::Reclaim(Some(6 << 30)),
+        Request::NetworkStats,
+        Request::ConnectNetwork(false),
     ]
 }
 
@@ -333,6 +335,12 @@ fn events() -> Vec<Event> {
         Event::Exited(Exit::Quit),
         Event::Exited(Exit::Failed("no firmware".into())),
         Event::Asleep(true),
+        Event::NetworkStats {
+            received: 1 << 35,
+            sent: 65234,
+            linked: false,
+            connected: true,
+        },
     ]
 }
 

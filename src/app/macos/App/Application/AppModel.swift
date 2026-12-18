@@ -36,6 +36,40 @@ final class AppModel: ObservableObject {
   @Published private(set) var updatingAgents = false
   @Published private(set) var agentAccess = AgentAccess.stored
   @Published var agentError: String?
+  @Published private(set) var systemVMMReady = false
+  @Published private(set) var directUSB = UserDefaults.standard.bool(forKey: SystemVMM.usbKey)
+  var bridgedNetworking: Bool { Entitlements.bridgedNetworking || systemVMMReady }
+
+  /// Recheck authorization and refresh USB discovery in the current app.
+  private func refreshSystemVMM() {
+    systemVMMReady = SystemVMM.refresh()
+    usb.refresh()
+  }
+
+  /// Change the service only with all virtual machines inactive.
+  func configureSystemVMM() throws {
+    guard !busy, operations.isEmpty, !machines.contains(where: { $0.state.status.active }) else {
+      return
+    }
+    let enable = !systemVMMReady
+    do {
+      try SystemVMM.configure(enable: enable)
+    } catch {
+      refreshSystemVMM()
+      throw error
+    }
+    refreshSystemVMM()
+    if enable && !systemVMMReady {
+      throw ManagerFailure(message: L10n.systemVMMUnavailable.text)
+    }
+  }
+
+  /// Apply USB passthrough to the next start or restore.
+  func setDirectUSB(_ enabled: Bool) {
+    SystemVMM.update(ready: systemVMMReady, usb: enabled)
+    directUSB = enabled
+    UserDefaults.standard.set(enabled, forKey: SystemVMM.usbKey)
+  }
   var openDisplay: ((String) -> Void)?
   private var displayIDs: Set<String> = []
   @Published private(set) var seamlessIDs: Set<String> = []
@@ -458,6 +492,7 @@ final class AppModel: ObservableObject {
     let packages = fileAccess.resolvePackages()
     Task { [self] in
       defer { busy = false }
+      refreshSystemVMM()
       do {
         manager = try ManagerClient(
           libraryPath: libraryPath,
@@ -600,29 +635,22 @@ final class AppModel: ObservableObject {
     agents = try await send(.agentStatus, as: AgentStatus.self)
   }
 
-  /// Serves the running machines to agents through the App Group container,
-  /// where the `thufur-mcp` helper and `thufur mcp` find the socket, unless
-  /// `access` is never, and keeps the choice where the helper reads it.
+  /// Only publish a new access policy once the listener accepts it. Revoking
+  /// access must also work when the communication directory is unavailable.
   func setAgentAccess(_ access: AgentAccess) {
     guard !updatingAgents else { return }
-    guard
-      let group = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: AgentAccess.group)
-    else { return }
     updatingAgents = true
-    let socket = group.appendingPathComponent("agents.sock").path
-    let allowed = access != .never
     Task {
       defer { updatingAgents = false }
-      if allowed {
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
-      }
       do {
-        agents = try await send(
-          .agents, AgentsRequest(socket: allowed ? socket : nil), as: AgentStatus.self)
+        let socket = access == .never ? nil : try AgentAccess.socket()
+        agents = try await send(.agents, AgentsRequest(socket: socket), as: AgentStatus.self)
+        agentAccess = agents.enabled ? access : .never
+        agentAccess.store()
+        if agents.enabled {
+          _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+        }
       } catch { agentError = error.localizedDescription }
-      agentAccess = agents.enabled ? access : .never
-      agentAccess.store()
     }
   }
 
@@ -723,6 +751,55 @@ final class AppModel: ObservableObject {
           showDisplay(id: id)
         }
       } catch { self.controlErrors[id] = error.localizedDescription }
+    }
+  }
+
+  /// Poll only for a visible console and read the selected VM's link counters.
+  func networkStats(id: String) async throws -> VMNetworkStats {
+    try await send(.networkStats, id: id, as: VMNetworkStats.self)
+  }
+
+  /// Change the guest's virtual cable without closing its host network.
+  func setNetworkConnected(_ connected: Bool, id: String) async throws -> VMNetworkStats {
+    try await send(
+      .connectNetwork, id: id, NetworkCableRequest(connected: connected), as: VMNetworkStats.self)
+  }
+
+  /// Keep the console open while a network change brings its guest back.
+  func changingNetwork(id: String) -> Bool { operations[id] == .configureNetwork }
+
+  /// A different backend may change the MAC and root worker. Wait for a
+  /// graceful power-off before saving the configuration and starting again.
+  func changeNetwork(_ mode: NetworkMode, interface: String?, id: String) {
+    guard !unavailable(id: id), let machine = machine(id: id), machine.config.network.enabled,
+      [.running, .paused, .stopped].contains(machine.state.status)
+    else { return }
+    let running = machine.state.status.active
+    operations[id] = .configureNetwork
+    controlErrors[id] = nil
+    Task {
+      defer { operations[id] = nil }
+      do {
+        if running {
+          setSeamless(false, id: id)
+          let _: Empty = try await send(.stop, id: id, as: Empty.self)
+          let deadline = ContinuousClock.now + .seconds(45)
+          while let current = self.machine(id: id), current.state.status.active,
+            current.state.pid == machine.state.pid, ContinuousClock.now < deadline
+          {
+            try await Task.sleep(for: .milliseconds(250))
+          }
+          guard self.machine(id: id)?.state.status == .stopped else {
+            throw ManagerFailure(message: L10n.networkChangeShutdownTimeout.text)
+          }
+        }
+        let selection = NetworkSelectionRequest(mode: mode, interface: interface)
+        let _: Empty = try await send(.configureNetwork, id: id, selection, as: Empty.self)
+        if running {
+          let _: Empty = try await send(.start, id: id, as: Empty.self)
+        }
+        try await refresh()
+      } catch { controlErrors[id] = error.localizedDescription }
     }
   }
 

@@ -40,7 +40,7 @@ final class USBAccessories: ObservableObject {
   @Published private(set) var accessories: [USBAccessory] = [] {
     didSet {
       // Enumerating host devices grants no USB access to automation clients.
-      if !SystemVMM.ready { share() }
+      if !SystemVMM.local { share() }
     }
   }
   /// Why the system did not take the listener, if it refused it.
@@ -71,7 +71,7 @@ final class USBAccessories: ObservableObject {
   /// Keep the model for detach requests even when discovery is unavailable.
   func start(model: AppModel) {
     self.model = model
-    if SystemVMM.ready {
+    if SystemVMM.local {
       refresh()
       return
     }
@@ -100,7 +100,11 @@ final class USBAccessories: ObservableObject {
 
   /// List external devices on demand. Only an explicit selection captures a device.
   func refresh() {
-    guard SystemVMM.ready else { return }
+    guard SystemVMM.local else { return }
+    guard model?.systemVMMReady == true else {
+      if !accessories.isEmpty { accessories = [] }
+      return
+    }
     var iterator: io_iterator_t = 0
     guard
       IOServiceGetMatchingServices(
@@ -160,7 +164,7 @@ final class USBAccessories: ObservableObject {
   /// it was on once that machine runs again.
   func machinesChanged(_ machines: [Machine]) {
     // A local capture is authorized for one running instance only.
-    guard !SystemVMM.ready else { return }
+    guard !SystemVMM.local else { return }
     for machine in machines {
       for device in machine.state.usb {
         if let identity = accessories.first(where: { $0.id == device.id })?.identity {

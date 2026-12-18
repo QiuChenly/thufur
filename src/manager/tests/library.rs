@@ -365,6 +365,51 @@ fn bridged_network_is_validated() {
         guest_port: 22,
     }];
     assert!(config.validate().is_err());
+
+    // The console's configuration command changes only the network of a stopped guest.
+    let root = std::env::temp_dir().join(format!("thufur-network-config-{}", Uuid::new_v4()));
+    let manager = Manager::open(&root, resources()).unwrap();
+    config.network.mode = NetworkMode::Nat;
+    config.storage.media.clear();
+    let created = manager
+        .request(Request::Create {
+            config,
+            disks: Vec::new(),
+            images: Vec::new(),
+            floppies: Vec::new(),
+            setup: None,
+        })
+        .unwrap();
+    let id = serde_json::from_value(created["id"].clone()).unwrap();
+    manager
+        .request(Request::ConfigureNetwork {
+            id,
+            mode: NetworkMode::Bridged,
+            interface: None,
+        })
+        .unwrap();
+    let machine = manager.views().pop().unwrap().machine;
+    let saved = storage::read_config(&machine.path).unwrap();
+    assert_eq!(saved.network.mode, NetworkMode::Bridged);
+    assert!(saved.network.port_mappings.is_empty());
+    assert!(
+        manager
+            .request(Request::ConfigureNetwork {
+                id,
+                mode: NetworkMode::Bridged,
+                interface: Some("thufurMissingInterface".into()),
+            })
+            .is_err()
+    );
+    assert_eq!(
+        storage::read_config(&machine.path)
+            .unwrap()
+            .network
+            .interface,
+        None
+    );
+    drop(manager);
+    fs::remove_dir_all(root).unwrap();
 }
 
 /// A package the app left in the middle of an update or a save comes back to

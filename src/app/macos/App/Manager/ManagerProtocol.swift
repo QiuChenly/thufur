@@ -2,6 +2,9 @@ import Foundation
 
 enum Operation: String, Encodable {
   case peripherals, sharing
+  case networkStats = "network_stats"
+  case connectNetwork = "connect_network"
+  case configureNetwork = "configure_network"
   case changeMedia = "change_media"
   case usbAttach = "usb_attach"
   case usbDetach = "usb_detach"

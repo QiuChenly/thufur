@@ -24,8 +24,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// The App Group the app and its MCP helper share.
+/// The local build has no provisioned App Group. Its preference domain is
+/// the GUI's bundle identifier, separate from the store build's settings.
+#[cfg(not(feature = "local-app"))]
 pub const GROUP: &str = "Q6778FGCPH.moe.zhs.thufur";
+#[cfg(feature = "local-app")]
+pub const GROUP: &str = "moe.zhs.thufur.local";
 
 /// The socket the app serves agents on while it allows them, where the
 /// app, its helper and `thufur mcp` all reach it; `THUFUR_AGENTS` names
@@ -35,12 +39,17 @@ pub fn agents() -> Option<PathBuf> {
         return Some(path.into());
     }
     #[cfg(target_os = "macos")]
-    return Some(
-        home()?
-            .join("Library/Group Containers")
-            .join(GROUP)
-            .join("agents.sock"),
-    );
+    {
+        let directory = if cfg!(feature = "local-app") {
+            home()?
+                .join("Library/Application Support")
+                .join(GROUP)
+                .join("MCP")
+        } else {
+            home()?.join("Library/Group Containers").join(GROUP)
+        };
+        Some(directory.join("agents.sock"))
+    }
     #[cfg(not(target_os = "macos"))]
     crate::freedesktop::agents()
 }

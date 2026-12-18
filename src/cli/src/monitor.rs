@@ -179,6 +179,15 @@ pub fn serve(
                 replies.write(json!({"event": "absolute_pointer", "on": on}));
             }
             Event::Asleep(on) => replies.write(json!({"event": "asleep", "on": on})),
+            Event::NetworkStats {
+                received,
+                sent,
+                linked,
+                connected,
+            } => replies.write(json!({
+                "event": "network_stats", "received": received, "sent": sent,
+                "linked": linked, "connected": connected
+            })),
             Event::OpticalEjected => replies.write(json!({"event": "optical_ejected"})),
             Event::RemovableEjected => replies.write(json!({"event": "removable_ejected"})),
             Event::UsbRemoved(id) => replies.write(json!({"event": "usb_removed", "id": id})),
@@ -595,6 +604,7 @@ fn command(line: &str, send: &mut impl FnMut(Request)) -> Result<(), String> {
         )),
         "pause" => send(Request::Pause),
         "resume" => send(Request::Resume),
+        "network-stats" => send(Request::NetworkStats),
         "cable" => send(Request::NetworkCable(match rest.trim() {
             "in" => true,
             "out" => false,

@@ -175,6 +175,7 @@ pub(in crate::session) fn supervise(
     let _ = fs::remove_dir_all(&runtime);
     state.update(|state| {
         state.pid = None;
+        state.direct_usb = false;
         state.save_ready = false;
         state.ves_ready = false;
         state.native_display_active = false;
@@ -420,7 +421,8 @@ impl<'a> Running<'a> {
                 let _ = self.context.log.report(report);
             }
             protocol::Event::Exited(reason) => self.exit = Some(reason),
-            protocol::Event::Done { .. } => {}
+            // A query consumes its sample before the normal event loop sees it.
+            protocol::Event::Done { .. } | protocol::Event::NetworkStats { .. } => {}
         }
     }
 
@@ -599,6 +601,14 @@ impl<'a> Running<'a> {
             }
             Action::NetworkCable(plugged) => {
                 self.connection.send(Request::NetworkCable(plugged))?;
+            }
+            Action::Network(connected, reply) => {
+                let result = if self.usable() {
+                    self.connection.network(connected)
+                } else {
+                    Err(UNAVAILABLE.into())
+                };
+                let _ = reply.send(result);
             }
             Action::Ves(control) => {
                 if let Err(error) = self.ves.send(control) {

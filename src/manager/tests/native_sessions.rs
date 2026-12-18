@@ -160,6 +160,38 @@ fn two_native_sessions_run_and_save_independently() {
     for &id in &ids {
         wait(&manager, id, Status::Running);
     }
+    // Unplugging one guest does not change the other's effective link.
+    let disconnected = manager
+        .request(Request::ConnectNetwork {
+            id: ids[0],
+            connected: false,
+        })
+        .unwrap();
+    assert_eq!(disconnected["linked"], false);
+    assert_eq!(disconnected["connected"], false);
+    assert_eq!(
+        manager
+            .request(Request::NetworkStats { id: ids[1] })
+            .unwrap()["linked"],
+        true
+    );
+    manager.request(Request::Restart { id: ids[0] }).unwrap();
+    wait_until(&manager, ids[0], Duration::from_secs(15), |view| {
+        view.state.resets > 0 && view.state.status == Status::Running
+    });
+    assert_eq!(
+        manager
+            .request(Request::NetworkStats { id: ids[0] })
+            .unwrap()["connected"],
+        false
+    );
+    let connected = manager
+        .request(Request::ConnectNetwork {
+            id: ids[0],
+            connected: true,
+        })
+        .unwrap();
+    assert_eq!(connected["linked"], true);
     let views = manager.views();
     assert_ne!(views[0].state.pid, views[1].state.pid);
     assert_ne!(
@@ -168,7 +200,10 @@ fn two_native_sessions_run_and_save_independently() {
     );
     let deadline = Instant::now() + Duration::from_secs(10);
     let frame = loop {
-        if let Some(frame) = manager.frame(ids[0], 0) {
+        // After reset the adapter publishes its empty topology before firmware draws.
+        if let Some(frame) = manager.frame(ids[0], 0)
+            && !frame.frames.is_empty()
+        {
             break frame;
         }
         assert!(

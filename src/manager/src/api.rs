@@ -136,6 +136,20 @@ pub enum Request {
     Peripherals {
         id: Uuid,
     },
+    NetworkStats {
+        id: Uuid,
+    },
+    ConnectNetwork {
+        id: Uuid,
+        connected: bool,
+    },
+    /// Change the network on the next boot without rewriting other settings.
+    ConfigureNetwork {
+        id: Uuid,
+        mode: crate::config::NetworkMode,
+        #[serde(default)]
+        interface: Option<String>,
+    },
     ChangeMedia {
         id: Uuid,
         device: String,

@@ -6,6 +6,7 @@ mod dns;
 mod names;
 pub mod packet;
 pub mod socket;
+pub mod traffic;
 pub mod user;
 
 /// Takes the frames an adapter sends.

@@ -38,16 +38,16 @@ const FORCED: &str = "The machine was forced to stop.";
 #[cfg(target_os = "macos")]
 mod launcher;
 
+pub(super) type Launch = extern "C" fn(i32, i32, i32, bool) -> i32;
+
 /// The same decision governs both host device ownership and spawning.
-pub(super) fn direct(config: &Config) -> bool {
+pub(super) fn system_launcher(bridged: bool) -> Option<Launch> {
     #[cfg(target_os = "macos")]
-    return launcher::enabled(
-        config.network.enabled && config.network.mode == crate::config::NetworkMode::Bridged,
-    );
+    return launcher::selected(bridged);
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = config;
-        false
+        let _ = bridged;
+        None
     }
 }
 
@@ -64,6 +64,15 @@ impl Child {
             Self::Local(child) => child.id(),
             #[cfg(target_os = "macos")]
             Self::System(worker) => worker.pid,
+        }
+    }
+
+    /// Give the console the capability of this particular worker.
+    pub(super) fn system(&self) -> bool {
+        match self {
+            Self::Local(_) => false,
+            #[cfg(target_os = "macos")]
+            Self::System(_) => true,
         }
     }
 
@@ -164,10 +173,11 @@ pub(super) fn spawn(
     start: &protocol::Start,
     translate: bool,
     config: &Config,
+    launch: Option<Launch>,
 ) -> Result<(Child, UnixStream, Tail), String> {
     let (socket, peer) = UnixStream::pair().map_err(|e| e.to_string())?;
     // No host interface name is encoded into a file path or a saved device.
-    if direct(config) {
+    if launch.is_some() {
         let interface = (config.network.enabled
             && config.network.mode == crate::config::NetworkMode::Bridged)
             .then(|| config.network.interface.as_deref().unwrap_or_default());
@@ -176,8 +186,9 @@ pub(super) fn spawn(
     protocol::send(&socket, &protocol::VERSION).map_err(|e| e.to_string())?;
     protocol::send(&socket, start).map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
-    if direct(config) {
-        let (worker, log) = launcher::Worker::start(&peer, translate).map_err(|e| e.to_string())?;
+    if let Some(launch) = launch {
+        let (worker, log) =
+            launcher::Worker::start(launch, &peer, translate).map_err(|e| e.to_string())?;
         return Ok((Child::System(worker), socket, Tail::follow(log)));
     }
     let mut child = Command::new(&resources.vmm)
@@ -255,8 +266,13 @@ impl Connection {
 
     /// Sends `request` and waits for its answer, or for a force stop.
     fn request(&mut self, request: Request) -> Result<(), String> {
+        self.request_for(request, ANSWER)
+    }
+
+    /// A console poll should never hold the session like a large state save.
+    fn request_for(&mut self, request: Request, timeout: Duration) -> Result<(), String> {
         let id = self.send(request)?;
-        let deadline = Instant::now() + ANSWER;
+        let deadline = Instant::now() + timeout;
         loop {
             if self.commands.force_stop_pending() {
                 return Err(FORCED.into());
@@ -274,6 +290,32 @@ impl Connection {
                 }
             }
         }
+    }
+
+    /// The VMM emits the ordered sample before acknowledging this request.
+    fn network(&mut self, connected: Option<bool>) -> Result<super::NetworkStats, String> {
+        let request = connected.map_or(Request::NetworkStats, Request::ConnectNetwork);
+        self.request_for(request, Duration::from_secs(2))?;
+        let index = self
+            .pending
+            .iter()
+            .rposition(|event| matches!(event, protocol::Event::NetworkStats { .. }))
+            .ok_or("The VMM did not return network status.")?;
+        let protocol::Event::NetworkStats {
+            received,
+            sent,
+            linked,
+            connected,
+        } = self.pending.remove(index)
+        else {
+            unreachable!("the sample was just located")
+        };
+        Ok(super::NetworkStats {
+            received,
+            sent,
+            linked,
+            connected,
+        })
     }
 
     /// The events reported since the last call; rejected requests sent with

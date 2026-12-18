@@ -194,6 +194,8 @@ pub struct Nic {
     /// Where the adapter's frames are recorded, across the session's
     /// machines.
     pub capture: Option<Arc<Capture>>,
+    /// Session totals shared by every board built after a guest reset.
+    pub traffic: Option<Arc<crate::host::net::traffic::Traffic>>,
 }
 
 /// The network behind an adapter.
@@ -229,6 +231,13 @@ fn adapter<D: PciDevice + NetworkAdapter + 'static>(
 ) -> Result<(Arc<dyn Backend>, Arc<dyn NetworkAdapter>)> {
     let adapter = pci.attach::<D>(tree, slot, options)?;
     let mut weak: Weak<dyn Adapter> = Arc::downgrade(&adapter) as Weak<D>;
+    let measured = nic
+        .traffic
+        .as_ref()
+        .map(|traffic| traffic.incoming(weak.clone()));
+    if let Some(measured) = &measured {
+        weak = Arc::downgrade(measured);
+    }
     let incoming = nic
         .capture
         .as_ref()
@@ -249,6 +258,9 @@ fn adapter<D: PciDevice + NetworkAdapter + 'static>(
     .map_err(|e| Error::Config(format!("starting the network: {e}")))?;
     if let (Some(capture), Some(incoming)) = (&nic.capture, incoming) {
         backend = capture.outgoing(backend, incoming);
+    }
+    if let (Some(traffic), Some(measured)) = (&nic.traffic, measured) {
+        backend = traffic.outgoing(backend, measured);
     }
     adapter.connect(Arc::clone(&backend));
     Ok((backend, adapter))

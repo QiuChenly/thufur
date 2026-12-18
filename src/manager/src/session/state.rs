@@ -65,6 +65,7 @@ pub struct State {
     pub absolute_pointer: bool,
     pub ports: Vec<AssignedPort>,
     pub pid: Option<u32>,
+    pub direct_usb: bool,
     pub save_ready: bool,
     pub save_generation: u64,
     pub ves_ready: bool,
@@ -105,6 +106,7 @@ impl Default for State {
             absolute_pointer: true,
             ports: Vec::new(),
             pid: None,
+            direct_usb: false,
             save_ready: false,
             save_generation: 0,
             ves_ready: false,
@@ -123,6 +125,15 @@ impl Default for State {
             resets: 0,
         }
     }
+}
+
+/// Adapter counters are polled by the console without refreshing the library.
+#[derive(Clone, Copy, Serialize)]
+pub struct NetworkStats {
+    pub received: u64,
+    pub sent: u64,
+    pub linked: bool,
+    pub connected: bool,
 }
 
 /// What seamless mode follows of the guest's desktop. It changes as often as

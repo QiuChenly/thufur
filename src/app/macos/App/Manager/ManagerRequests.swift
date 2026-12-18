@@ -104,6 +104,13 @@ struct USBDetachRequest: Encodable, Sendable { var device: UInt64 }
 
 struct USBDevicesRequest: Encodable, Sendable { var devices: [USBAccessory] }
 
+struct NetworkCableRequest: Encodable, Sendable { var connected: Bool }
+
+struct NetworkSelectionRequest: Encodable, Sendable {
+  var mode: NetworkMode
+  var interface: String?
+}
+
 /// For `commit_state`, and with the `error` that stopped it for `cancel_state`.
 struct SavedStateRequest: Encodable, Sendable {
   var generation: UInt64

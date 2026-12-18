@@ -7841,6 +7841,114 @@
         }
       }
     },
+    "virtualCable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Connected" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ネットワークに接続" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "连接网络" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "連接網路" } }
+      }
+    },
+    "networkPerSecond" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@/s" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@/秒" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@/秒" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%@/秒" } }
+      }
+    },
+    "networkDownload" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Download %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "受信 %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "下载 %@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "下載 %@" } }
+      }
+    },
+    "networkUpload" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Upload %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "送信 %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上传 %@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上傳 %@" } }
+      }
+    },
+    "networkChangeTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Change Network Configuration?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ネットワーク設定を変更しますか？" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "更改网络配置？" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "更改網路設定？" } }
+      }
+    },
+    "networkChangeAction" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Apply" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "適用" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "应用" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "套用" } }
+      }
+    },
+    "networkChangeMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Thufur will shut down the virtual machine and start it with the new network." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "仮想マシンをシャットダウンし、新しいネットワーク設定で起動します。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "虚拟机会正常关机，再用新网络配置启动。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "虛擬機器會正常關機，再用新網路設定啟動。" } }
+      }
+    },
+    "networkChangeForwards" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bridging removes existing port forwards. A running machine will restart." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ブリッジ接続にするとポート転送が削除されます。実行中の仮想マシンは再起動します。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "切换到桥接网络会移除现有端口转发。运行中的虚拟机会重启。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "切換至橋接網路會移除現有連接埠轉送。執行中的虛擬機器會重新啟動。" } }
+      }
+    },
+    "networkChangeShutdownTimeout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shut down the guest to apply the new network configuration." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "新しいネットワーク設定を適用するには、ゲストをシャットダウンしてください。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请先将客户机关机，再更改网络配置。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "請先將客體關機，再更改網路設定。" } }
+      }
+    },
+    "consoleSleeping" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sleeping" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "スリープ中" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "休眠中" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "睡眠中" } }
+      }
+    },
+    "consoleProcessors" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Processors" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロセッサ" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "处理器" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "處理器" } }
+      }
+    },
+    "consoleCopyImage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copy Screenshot" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "スクリーンショットをコピー" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "复制屏幕截图" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "複製螢幕截圖" } }
+      }
+    },
     "systemVMM" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7877,13 +7985,22 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "授權後可使用橋接網路和 USB 直通。" } }
       }
     },
-    "systemVMMRestart" : {
+    "systemVMMUnavailable" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reopen Thufur to apply changes." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "変更を反映するには Thufur を開き直してください。" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请重新打开 Thufur 使更改生效。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "請重新開啟 Thufur 使變更生效。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Could not connect to the System VMM." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "システム VMM に接続できませんでした。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法连接到系统级 VMM。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法連線到系統層級 VMM。" } }
+      }
+    },
+    "directUSBNextStart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Enable USB passthrough in Settings, then shut down and start this VM again." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "設定で USB パススルーを有効にしてから、この仮想マシンをシャットダウンして起動し直してください。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在设置中开启 USB 直通，然后关机并重新启动这台虚拟机。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在設定中開啟 USB 直通，然後關機並重新啟動這部虛擬機器。" } }
       }
     },
     "directUSB" : {

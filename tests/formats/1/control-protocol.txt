@@ -28,6 +28,8 @@ message Request.HostPointer 06000000f9d587091201
 message Request.DesktopPaced 06000000bcdac4091300
 message Request.NetworkCable 06000000ffde810a1401
 message Request.Reclaim 0b000000c2e3be0a15018080808018
+message Request.NetworkStats 0500000085e8fb0a16
+message Request.ConnectNetwork 06000000c8ecb80b1700
 message Event.Done 0400000000ac0200
 message Event.Done.2 1c00000000ad020117746865206d616368696e65206861732073746f70706564
 message Event.Running 0100000001
@@ -46,6 +48,7 @@ message Event.Exited 020000000b00
 message Event.Exited.2 020000000b01
 message Event.Exited.3 0e0000000b020b6e6f206669726d77617265
 message Event.Asleep 020000000c01
+message Event.NetworkStats 0c0000000d808080808001d2fd030001
 message Relay.Opened 03000000000301
 message Relay.Closed 020000000104
 message Relay.Request 18000000020515696e666f2d676574206775657374696e666f2e6970
@@ -71,8 +74,8 @@ message FileRelay.Answer.Entries 19000000010300020105612e74787400058180c2e4e0c4a
 message FileRelay.Answer.Bytes 090000000104000304686f7374
 message FileRelay.Answer.Usage 110000000105000480808080018080408080208020
 message FileRelay.Answer.Err 0400000001060103
-enum Request PowerButton Pause Resume Reset Quit Save Snapshot Key Pointer Motion Scroll Battery Screenshot Optical Floppy UsbAttach UsbDetach Viewport HostPointer DesktopPaced NetworkCable Reclaim
-enum Event Done Running Paused Reset NativeDisplay AbsolutePointer OpticalEjected RemovableEjected UsbRemoved Notice Report Exited Asleep
+enum Request PowerButton Pause Resume Reset Quit Save Snapshot Key Pointer Motion Scroll Battery Screenshot Optical Floppy UsbAttach UsbDetach Viewport HostPointer DesktopPaced NetworkCable Reclaim NetworkStats ConnectNetwork
+enum Event Done Running Paused Reset NativeDisplay AbsolutePointer OpticalEjected RemovableEjected UsbRemoved Notice Report Exited Asleep NetworkStats
 enum Exit PowerOff Quit Failed
 enum Relay Opened Closed Request Result Reply Command
 enum Source Vmm Graphics Backend

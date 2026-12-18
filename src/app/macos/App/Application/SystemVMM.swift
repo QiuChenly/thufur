@@ -7,20 +7,25 @@ import os
 /// session never switches worker identity in the middle of a guest's lifetime.
 enum SystemVMM {
   static let usbKey = "DirectUSBForNewMachines"
-  static let usb = UserDefaults.standard.bool(forKey: usbKey)
   static let local = Bundle.main.bundleIdentifier == "moe.zhs.thufur.local"
-  static let ready: Bool = {
-    guard local, request(nil) == 1 else { return false }
-    thufur_register_launcher(
-      { control, log, lifetime, translate in
-        request((control, log, lifetime, translate))
-      }, usb)
-    return true
-  }()
 
-  /// Only a bridged session or an explicit USB opt-in needs a system worker.
-  static func direct(_ machine: Machine) -> Bool {
-    ready && (usb || (machine.config.network.enabled && machine.config.network.mode == .bridged))
+  /// Verify the running app against the service before using it for new sessions.
+  static func refresh() -> Bool {
+    let ready = local && request(nil) == 1
+    update(ready: ready, usb: UserDefaults.standard.bool(forKey: usbKey))
+    return ready
+  }
+
+  /// Change the next session's launch policy without reopening the library.
+  static func update(ready: Bool, usb: Bool) {
+    if ready {
+      thufur_register_launcher(
+        { control, log, lifetime, translate in
+          SystemVMM.request((control, log, lifetime, translate))
+        }, usb)
+    } else {
+      thufur_register_launcher(nil, false)
+    }
   }
 
   /// A privileged Mach lookup cannot resolve a user job with the same name.

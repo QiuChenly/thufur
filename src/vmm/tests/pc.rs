@@ -408,6 +408,7 @@ fn format_1_config(chipset: Chipset, scratch: &Path, log: &Log) -> Config {
         mac: [0x52, 0x54, 0, 0x12, 0x34, last],
         network: Network::User(Default::default()),
         capture: None,
+        traffic: None,
     };
     let base = match chipset {
         Chipset::I440fx => Config {

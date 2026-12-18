@@ -8,28 +8,49 @@ use std::{
         unix::{net::UnixStream, process::ExitStatusExt},
     },
     process::ExitStatus,
-    sync::OnceLock,
+    sync::Mutex,
     time::Duration,
 };
 
-type Launch = extern "C" fn(i32, i32, i32, bool) -> i32;
-static LAUNCH: OnceLock<(Launch, bool)> = OnceLock::new();
+use super::Launch;
 
-/// Only the local app registers its callback, after its service accepts the signed client.
+static LAUNCH: Mutex<(Option<Launch>, bool)> = Mutex::new((None, false));
+
+/// Apply an authorization or USB preference change to future sessions.
 #[unsafe(no_mangle)]
-pub extern "C" fn thufur_register_launcher(launch: Launch, usb: bool) {
-    let _ = LAUNCH.set((launch, usb));
+pub extern "C" fn thufur_register_launcher(launch: Option<Launch>, usb: bool) {
+    *LAUNCH.lock().unwrap() = (launch, usb);
 }
 
-/// Keep the normal process and bridge paths intact for an unregistered app.
-pub(super) fn enabled(bridged: bool) -> bool {
-    LAUNCH.get().is_some_and(|(_, usb)| bridged || *usb)
+/// Snapshot the callback before preparing the session's network backend.
+pub(super) fn selected(bridged: bool) -> Option<Launch> {
+    let (launch, usb) = *LAUNCH.lock().unwrap();
+    launch.filter(|_| bridged || usb)
 }
 
 pub(in crate::session) struct Worker {
     pub(super) pid: u32,
     lifetime: UnixStream,
     exit: Option<ExitStatus>,
+}
+
+/// Authorization and USB settings affect new sessions in the same app process.
+#[test]
+fn launcher_policy_changes_in_process() {
+    /// The callback only marks the policy selected by this test.
+    extern "C" fn launch(_: i32, _: i32, _: i32, _: bool) -> i32 {
+        42
+    }
+    assert!(selected(true).is_none());
+    thufur_register_launcher(Some(launch), false);
+    assert!(selected(false).is_none());
+    let bridged = selected(true).unwrap();
+    thufur_register_launcher(Some(launch), true);
+    assert!(selected(false).is_some());
+    thufur_register_launcher(None, false);
+    assert!(selected(true).is_none());
+    assert!(selected(false).is_none());
+    assert_eq!(bridged(0, 0, 0, false), 42);
 }
 
 /// An empty status channel means running only until the service closes it.
@@ -61,10 +82,11 @@ fn system_worker_exit_and_cancellation_are_session_scoped() {
 
 impl Worker {
     /// A dedicated endpoint per VM limits cancellation to the caller's own instance.
-    pub(super) fn start(control: &UnixStream, translate: bool) -> io::Result<(Self, UnixStream)> {
-        let (launch, _) = LAUNCH
-            .get()
-            .ok_or_else(|| io::Error::other("Missing VMM launcher"))?;
+    pub(super) fn start(
+        launch: Launch,
+        control: &UnixStream,
+        translate: bool,
+    ) -> io::Result<(Self, UnixStream)> {
         let (lifetime, remote) = UnixStream::pair()?;
         let (log, stderr) = UnixStream::pair()?;
         let pid = launch(

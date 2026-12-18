@@ -18,7 +18,7 @@ pub use ports::AssignedPort;
 use ports::allocate;
 use queue::Commands;
 use state::SessionState;
-pub use state::{Desktop, State, Status, UsbDevice};
+pub use state::{Desktop, NetworkStats, State, Status, UsbDevice};
 use std::{
     collections::BTreeSet,
     fs,
@@ -61,6 +61,11 @@ pub enum Action {
     /// Whether the bridge's network is there, which the guest sees as its
     /// adapter's cable.
     NetworkCable(bool),
+    /// Read counters, optionally changing the user's virtual cable first.
+    Network(
+        Option<bool>,
+        std::sync::mpsc::SyncSender<Result<state::NetworkStats, String>>,
+    ),
     Ves(ves::Control),
 }
 
@@ -239,8 +244,9 @@ impl Session {
             };
             let bridged = machine.config.network.enabled
                 && machine.config.network.mode == crate::config::NetworkMode::Bridged;
+            let launcher = vmm::system_launcher(bridged);
             // A system worker owns its interface. Only the normal app binds a relay.
-            let bridge = (bridged && !vmm::direct(&machine.config))
+            let bridge = (bridged && launcher.is_none())
                 .then(|| {
                     Bridge::start(
                         machine.config.network.interface.as_deref(),
@@ -292,8 +298,14 @@ impl Session {
             };
             drop(reservations);
             let translate = !machine.config.hardware.accelerated;
-            let (child, socket, stderr) =
-                vmm::spawn(resources, &runtime, &start, translate, &machine.config)?;
+            let (child, socket, stderr) = vmm::spawn(
+                resources,
+                &runtime,
+                &start,
+                translate,
+                &machine.config,
+                launcher,
+            )?;
             let removable = crate::peripherals::Removable {
                 images,
                 optical,
@@ -332,6 +344,7 @@ impl Session {
                 status: Status::Starting,
                 ports,
                 pid: Some(child.id()),
+                direct_usb: child.system(),
                 ..State::default()
             }),
             updates: Arc::clone(&updates.state),
@@ -425,7 +438,7 @@ impl Session {
     pub fn action(&self, action: Action) -> Result<(), String> {
         let status = self.state().status;
         let valid = match action {
-            Action::Peripheral(_, _) | Action::Usb(_, _) => {
+            Action::Peripheral(_, _) | Action::Usb(_, _) | Action::Network(_, _) => {
                 matches!(status, Status::Running | Status::Paused)
             }
             Action::Pause => status == Status::Running,
@@ -490,6 +503,15 @@ impl Session {
         self.commands
             .send(action)
             .map_err(|_| "The session has ended.".to_string())
+    }
+
+    /// Queries the guest NIC on the same queue that serializes its other devices.
+    pub(crate) fn network(&self, connected: Option<bool>) -> Result<NetworkStats, String> {
+        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+        self.action(Action::Network(connected, sender))?;
+        receiver
+            .recv_timeout(std::time::Duration::from_secs(4))
+            .map_err(|_| "The virtual machine did not return network status.")?
     }
 
     pub(crate) fn usb(&self, usb: Usb) -> Result<(), String> {

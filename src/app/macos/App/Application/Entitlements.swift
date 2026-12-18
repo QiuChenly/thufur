@@ -4,7 +4,7 @@ import Security
 /// feature its provisioning profile does not grant shows as unavailable
 /// rather than failing when used.
 enum Entitlements {
-  static let bridgedNetworking = granted("com.apple.vm.networking") || SystemVMM.ready
+  static let bridgedNetworking = granted("com.apple.vm.networking")
   /// The USB devices the user gives Thufur in Virtual Machine Accessories.
   static let usbAccessories = granted("com.apple.developer.accessory-access.usb")
 

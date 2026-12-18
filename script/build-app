@@ -11,7 +11,12 @@ manager)
         export PATH="$(dirname -- "$cargo_path"):$PATH"
     fi
     make metal
-    cargo build --offline --locked --release -p thufur-manager -p thufur -p thufur-mcp
+    # Only the ad hoc bundle uses a per-user MCP socket and defaults domain.
+    set --
+    if [ "${THUFUR_LOCAL_BUILD:-}" = 1 ]; then
+        set -- --features thufur-mcp/local-app
+    fi
+    cargo build --offline --locked --release -p thufur-manager -p thufur -p thufur-mcp "$@"
     make firmware
     script/generate-licenses
     ;;

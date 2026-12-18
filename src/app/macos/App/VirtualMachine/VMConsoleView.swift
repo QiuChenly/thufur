@@ -48,7 +48,7 @@ struct VMConsoleView: View {
     }
     .onChange(of: model.machine(id: id)?.state.status) { previous, current in
       if current == .stopped, previous?.active == true,
-        model.machine(id: id)?.state.error == nil
+        !model.changingNetwork(id: id), model.machine(id: id)?.state.error == nil
       {
         dismissWindow(id: "display", value: id)
       }
@@ -210,6 +210,7 @@ struct VMConsoleView: View {
     }
     .toolbar {
       ToolbarGap(flexible: true)
+      ConsoleDeviceToolbar(model: model, machine: machine)
       if agent != nil || showingAgents || agentPopoverVisible {
         ToolbarItem(id: "console-agents", placement: .primaryAction) {
           ConsoleAgentsButton(

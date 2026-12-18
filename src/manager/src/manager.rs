@@ -456,6 +456,10 @@ impl Manager {
         if let Some(result) = shared_request(&self.session_handles, &request) {
             return result;
         }
+        if matches!(request, Request::NetworkStats { .. }) {
+            // A disappearing window or worker can race a telemetry sample.
+            return self.handle(request);
+        }
         match &request {
             Request::Sharing { config, .. } => crate::sharing::validate_files(config)?,
             Request::Create { config, .. } | Request::Update { config, .. } => {
@@ -746,6 +750,47 @@ impl Manager {
                 window,
                 control,
             } => self.session(id)?.window_control(window, control)?,
+            Request::NetworkStats { id } => {
+                return serde_json::to_value(self.session(id)?.network(None)?)
+                    .map_err(|error| error.to_string());
+            }
+            Request::ConnectNetwork { id, connected } => {
+                return serde_json::to_value(self.session(id)?.network(Some(connected))?)
+                    .map_err(|error| error.to_string());
+            }
+            Request::ConfigureNetwork {
+                id,
+                mode,
+                interface,
+            } => self.operate(id, |vm| {
+                self.ensure_stopped(id, vm)?;
+                let path = vm.machine().path;
+                let _lock = storage::lock(&path)?;
+                if path.join(bundle::SAVED_STATE).exists() {
+                    return Err(
+                        "Restore or discard the saved state before changing the network.".into(),
+                    );
+                }
+                let mut config = storage::read_config(&path)?;
+                if !config.network.enabled {
+                    return Err("The virtual machine has no network adapter.".into());
+                }
+                if let Some(name) = &interface
+                    && !thufur_network::interfaces().contains(name)
+                {
+                    return Err("The selected bridge interface is unavailable.".into());
+                }
+                config.network.mode = mode;
+                config.network.interface = interface;
+                if mode == crate::config::NetworkMode::Bridged {
+                    config.network.port_mappings.clear();
+                }
+                config.validate()?;
+                storage::write_config(&path, &config)?;
+                vm.machine.lock().unwrap().config = config;
+                self.updates.state.notify();
+                Ok(())
+            })?,
             Request::Peripherals { id } => {
                 return serde_json::to_value(
                     self.session(id)?

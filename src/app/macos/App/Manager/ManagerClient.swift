@@ -77,8 +77,6 @@ actor ManagerClient {
     let existing = SystemVMM.local && FileManager.default.fileExists(atPath: previous.path)
     let root =
       libraryPath ?? (existing ? previous : support.appendingPathComponent("\(id)/Machines")).path
-    // Establish the launch policy before the manager can restore a machine.
-    _ = SystemVMM.ready
     var paths = [
       "vmm": Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/thufur").path,
       "firmware": Bundle.main.resourceURL!.appendingPathComponent("Firmware").path,

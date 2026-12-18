@@ -91,6 +91,8 @@ struct VMState: Decodable, Sendable {
   var asleep: Bool
   var ports: [AssignedPort]
   var pid: Int?
+  /// Direct USB belongs to this worker for the lifetime of the session.
+  var directUsb: Bool?
   var saveReady: Bool
   var saveGeneration: UInt64
   var vesReady: Bool
@@ -124,6 +126,14 @@ struct VMState: Decodable, Sendable {
     vesReady && status == .running
       && ports.contains { $0.protocol == .tcp && $0.guestPort == 11811 }
   }
+}
+
+/// Cumulative bytes are scoped to a single VMM process.
+struct VMNetworkStats: Decodable, Sendable {
+  var received: UInt64
+  var sent: UInt64
+  var linked: Bool
+  var connected: Bool
 }
 
 struct AssignedPort: Decodable, Sendable {

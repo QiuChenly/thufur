@@ -38,8 +38,7 @@ typedef struct {
 } ThufurFrameSet;
 
 #ifdef __APPLE__
-// The local GUI registers the authenticated launcher before opening its
-// library.
+// Apply the launch policy for future sessions. Pass NULL when disabled.
 void thufur_register_launcher(int32_t (*launch)(int32_t, int32_t, int32_t,
                                                 bool),
                               bool usb);

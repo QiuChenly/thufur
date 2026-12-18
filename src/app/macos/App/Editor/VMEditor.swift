@@ -386,7 +386,7 @@ struct VMEditor: View {
           Picker(L10n.networkMode.text, selection: $config.network.mode) {
             ForEach(NetworkMode.allCases) { mode in
               Text(mode.name).tag(mode)
-                .disabled(mode == .bridged && !Entitlements.bridgedNetworking)
+                .disabled(mode == .bridged && !model.bridgedNetworking)
             }
           }
           .onChange(of: config.network.mode) { _, mode in
@@ -404,7 +404,7 @@ struct VMEditor: View {
             }
           }
         } footer: {
-          if !Entitlements.bridgedNetworking {
+          if !model.bridgedNetworking {
             Text(L10n.networkModeBridgedNotPermitted.text)
           } else if config.network.mode == .bridged {
             Text(L10n.networkModeBridgedDescription.text)
@@ -503,7 +503,8 @@ private enum EditorSection: String, CaseIterable, Identifiable {
   }
 }
 
-private enum BridgeInterface {
+enum BridgeInterface {
+  /// Show a readable name while distinguishing adapters with the same name.
   static func label(_ name: String) -> String {
     let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] ?? []
     let display = interfaces.first { SCNetworkInterfaceGetBSDName($0) as String? == name }

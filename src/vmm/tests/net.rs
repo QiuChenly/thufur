@@ -27,6 +27,7 @@ use thufur_vmm::{
         Adapter, Backend,
         packet::{self, ACK, ARP, ICMPV6, IPV4, IPV6, Ip, RST, SYN},
         socket::Socket,
+        traffic::Traffic,
         user::{self, User},
     },
     memory::{self, Bytes, GuestAddress, Memory},
@@ -342,7 +343,10 @@ fn socket_exchanges_frames() {
         .unwrap();
     let (sender, received) = std::sync::mpsc::channel();
     let adapter: Arc<dyn Adapter> = Arc::new(Received(sender));
-    let socket = Socket::start(&local, &peer, Arc::downgrade(&adapter)).unwrap();
+    let traffic = Arc::new(Traffic::default());
+    let incoming = traffic.incoming(Arc::downgrade(&adapter));
+    let socket = Socket::start(&local, &peer, Arc::downgrade(&incoming)).unwrap();
+    let socket = traffic.outgoing(socket, incoming);
 
     let frame: Vec<u8> = (0..1514).map(|byte| byte as u8).collect();
     socket.send(frame.clone());
@@ -350,11 +354,13 @@ fn socket_exchanges_frames() {
     let size = bridge.recv(&mut buffer).unwrap();
     assert_eq!(&buffer[..size], frame);
 
-    bridge.send_to(&frame, &local).unwrap();
+    let reply = &frame[..60];
+    bridge.send_to(reply, &local).unwrap();
     assert_eq!(
         received.recv_timeout(Duration::from_secs(5)).unwrap(),
-        frame
+        reply
     );
+    assert_eq!(traffic.totals(), (reply.len() as u64, frame.len() as u64));
 
     std::fs::remove_dir_all(&directory).unwrap();
     drop(socket);

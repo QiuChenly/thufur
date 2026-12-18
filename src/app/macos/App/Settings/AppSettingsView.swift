@@ -7,8 +7,6 @@ struct AppSettingsView: View {
   @AppStorage(AppPreference.smoothScaling.rawValue) private var smoothScaling = false
   @AppStorage(AppPreference.physicalResolution.rawValue) private var physicalResolution = false
   @AppStorage(AppPreference.menuBarIcon.rawValue) private var menuBarIcon = MenuBarIcon.seamless
-  @AppStorage(SystemVMM.usbKey) private var directUSB = false
-  @State private var serviceChanged = false
   @State private var serviceError: String?
   @State private var navigation = SettingsNavigation()
   @State private var language = AppLanguage.current()
@@ -54,22 +52,26 @@ struct AppSettingsView: View {
           }
           if SystemVMM.local {
             Section(L10n.systemVMM.text) {
-              if serviceChanged {
-                Text(L10n.systemVMMRestart.text)
-              } else {
-                Toggle(L10n.directUSB.text, isOn: $directUSB)
-                Text((SystemVMM.ready ? L10n.systemVMMNotice : L10n.systemVMMSetup).text)
-                  .foregroundStyle(.secondary)
-                Button((SystemVMM.ready ? L10n.systemVMMDisable : L10n.systemVMMAuthorize).text) {
-                  do {
-                    try SystemVMM.configure(enable: !SystemVMM.ready)
-                    serviceChanged = true
-                  } catch {
-                    serviceError = error.localizedDescription
-                  }
-                }.disabled(model.busy || model.machines.contains { $0.state.pid != nil })
-                if let serviceError { Text(serviceError).foregroundStyle(.red) }
+              if model.systemVMMReady {
+                Toggle(
+                  L10n.directUSB.text,
+                  isOn: Binding(get: { model.directUSB }, set: { model.setDirectUSB($0) }))
               }
+              Text((model.systemVMMReady ? L10n.systemVMMNotice : L10n.systemVMMSetup).text)
+                .foregroundStyle(.secondary)
+              Button((model.systemVMMReady ? L10n.systemVMMDisable : L10n.systemVMMAuthorize).text)
+              {
+                serviceError = nil
+                do {
+                  try model.configureSystemVMM()
+                } catch {
+                  serviceError = error.localizedDescription
+                }
+              }.disabled(
+                model.busy || !model.operations.isEmpty
+                  || model.machines.contains { $0.state.status.active }
+              )
+              if let serviceError { Text(serviceError).foregroundStyle(.red) }
             }
           }
         case .intelligence:

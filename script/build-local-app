@@ -10,7 +10,7 @@ app=$work/Thufur.app
 resources=$app/Contents/Resources
 export MACOSX_DEPLOYMENT_TARGET=14.0
 
-script/build-app manager
+THUFUR_LOCAL_BUILD=1 script/build-app manager
 # Stage a fresh bundle so removed resources cannot survive in the signature.
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$resources" "$work/strings"
@@ -61,6 +61,7 @@ xcrun clang -fobjc-arc -fblocks -O2 -Wall -Wextra -Werror -framework Foundation 
 codesign --force --sign - --options runtime --identifier moe.zhs.thufur.local.launcher "$helpers/thufur-launcher"
 codesign --force --sign - --identifier moe.zhs.thufur.local.worker \
     --entitlements src/vmm/hvf.entitlements "$helpers/thufur"
+codesign --force --sign - --options runtime --identifier moe.zhs.thufur.local.mcp "$helpers/thufur-mcp"
 codesign --force --sign - --options runtime "$app"
 codesign --verify --deep --strict "$app"
 # Replacing the entire bundle keeps files from previous builds out of the seal.

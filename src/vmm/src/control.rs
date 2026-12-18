@@ -22,7 +22,7 @@ use crate::{
     },
     host::audio::{self, Microphone, Ring},
     host::display::Sender,
-    host::net::{capture::Capture, user},
+    host::net::{capture::Capture, traffic::Traffic, user},
     host::serial::Port,
     host::usb::Accessory,
     machine::{Network, Nic, Pci, arm, flat, pc, runtime::Control, smbios::Processor},
@@ -210,6 +210,8 @@ struct Slot {
     /// The host's network is gone, which every machine's adapters show as
     /// a pulled cable.
     network_unplugged: bool,
+    /// The user may disconnect a cable even while the physical interface is up.
+    network_disconnected: bool,
     /// The disc the manager last chose, which every later machine of the
     /// session starts with.
     optical: Option<Option<PathBuf>>,
@@ -227,10 +229,27 @@ struct Slot {
     ended: bool,
 }
 
+impl Slot {
+    /// A physical link and the user's cable must both be connected.
+    fn network_linked(&self) -> bool {
+        !self.network_unplugged && !self.network_disconnected
+    }
+
+    /// Keep adapter state ordered with host callbacks and user cable changes.
+    fn update_network_link(&self) {
+        if let Some(controls) = &self.controls {
+            for adapter in &controls.inputs.network {
+                adapter.plug(self.network_linked());
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 struct Current {
     slot: Mutex<Slot>,
     changed: Condvar,
+    traffic: Arc<Traffic>,
 }
 
 /// What the front end that runs the VMM gives the machines of a session.
@@ -281,11 +300,7 @@ pub fn serve(
             if let Some(session) = session.upgrade() {
                 let mut slot = session.slot.lock().unwrap();
                 slot.network_unplugged = !plugged;
-                if let Some(controls) = &slot.controls {
-                    for adapter in &controls.inputs.network {
-                        adapter.plug(plugged);
-                    }
-                }
+                slot.update_network_link();
             }
         }));
     }
@@ -322,7 +337,7 @@ fn run(
     log: &Log,
     front: &Frontend,
 ) -> Exit {
-    let build = match build(&start, host, events, front) {
+    let build = match build(&start, host, events, front, &current.traffic) {
         Ok(build) => build,
         Err(error) => return Exit::Failed(error.to_string()),
     };
@@ -352,7 +367,7 @@ fn run(
                 display.desktop_paced(slot.desktop_paced);
             }
             for adapter in &inputs.network {
-                adapter.plug(!slot.network_unplugged);
+                adapter.plug(slot.network_linked());
             }
             if let Some(tablet) = &inputs.tablet {
                 let events = Arc::clone(events);
@@ -409,7 +424,13 @@ fn run(
 }
 
 /// What builds the machines of `start`'s session.
-fn build(start: &Start, host: Host, events: &Events, front: &Frontend) -> Result<Build> {
+fn build(
+    start: &Start,
+    host: Host,
+    events: &Events,
+    front: &Frontend,
+    traffic: &Arc<Traffic>,
+) -> Result<Build> {
     if let Platform::Flat { gdb } = &start.machine.platform {
         let (machine, gdb) = (start.machine.clone(), gdb.clone());
         return Ok(Box::new(move |log, _| {
@@ -423,7 +444,7 @@ fn build(start: &Start, host: Host, events: &Events, front: &Frontend) -> Result
         }));
     }
     if let Platform::Pc { .. } = &start.machine.platform {
-        let configure = pc_configuration(start.machine.clone(), events, front)?;
+        let configure = pc_configuration(start.machine.clone(), events, front, traffic)?;
         #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
         let translated = start
             .restore
@@ -457,7 +478,7 @@ fn build(start: &Start, host: Host, events: &Events, front: &Frontend) -> Result
     } else {
         host
     };
-    let configure = arm_configuration(start.machine.clone(), host, events, front)?;
+    let configure = arm_configuration(start.machine.clone(), host, events, front, traffic)?;
     Ok(Box::new(move |log, slot| {
         let mut config = configure(log);
         if let Some(optical) = &slot.optical {
@@ -477,6 +498,7 @@ fn arm_configuration(
     host: Host,
     events: &Events,
     front: &Frontend,
+    traffic: &Arc<Traffic>,
 ) -> Result<impl Fn(Box<dyn Write + Send>) -> arm::Config + use<>> {
     let unsupported = |what: &str| Err(Error::Config(format!("{what} is not available")));
     let Platform::Arm64 { secure_boot, .. } = machine.platform else {
@@ -491,7 +513,7 @@ fn arm_configuration(
     let Some(variables) = machine.firmware.variables.clone() else {
         return Err(Error::Config("UEFI needs a variable store".into()));
     };
-    let devices = catalog(&machine, events, front)?;
+    let devices = catalog(&machine, events, front, traffic)?;
     let serial = front.serial.clone();
     let processor = Processor {
         name: machine.processor.name.clone(),
@@ -523,7 +545,12 @@ fn arm_configuration(
 }
 
 /// The catalog's devices `machine` names, its display one of the front end's adapters.
-fn catalog(machine: &protocol::Machine, events: &Events, front: &Frontend) -> Result<Vec<Pci>> {
+fn catalog(
+    machine: &protocol::Machine,
+    events: &Events,
+    front: &Frontend,
+    traffic: &Arc<Traffic>,
+) -> Result<Vec<Pci>> {
     let nic = |network: &protocol::Network| {
         let backend = match &network.backend {
             protocol::NetworkBackend::User { forwards } => {
@@ -567,6 +594,7 @@ fn catalog(machine: &protocol::Machine, events: &Events, front: &Frontend) -> Re
             },
             network: backend,
             capture,
+            traffic: Some(Arc::clone(traffic)),
         })
     };
     let display = |options: &protocol::Display, board| -> Result<Pci> {
@@ -649,6 +677,7 @@ fn pc_configuration(
     machine: protocol::Machine,
     events: &Events,
     front: &Frontend,
+    traffic: &Arc<Traffic>,
 ) -> Result<impl Fn(Box<dyn Write + Send>) -> pc::Config + use<>> {
     let Platform::Pc {
         chipset,
@@ -663,7 +692,7 @@ fn pc_configuration(
         return Err(Error::Config("direct kernel boot needs UEFI".into()));
     }
     let blackberry = machine.guest == protocol::Guest::BlackBerry10;
-    let devices = catalog(&machine, events, front)?;
+    let devices = catalog(&machine, events, front, traffic)?;
     let serial = front.serial.clone();
     let processor = Processor {
         name: machine.processor.name.clone(),
@@ -741,6 +770,7 @@ fn apply(current: &Arc<Current>, events: &Events, request: Request) -> Result<()
             Request::HostPointer(on) => slot.host_pointer = on,
             Request::DesktopPaced(paced) => slot.desktop_paced = paced,
             Request::NetworkCable(plugged) => slot.network_unplugged = !plugged,
+            Request::ConnectNetwork(connected) => slot.network_disconnected = !connected,
             _ => {}
         }
         match slot.controls.clone() {
@@ -825,12 +855,26 @@ fn apply(current: &Arc<Current>, events: &Events, request: Request) -> Result<()
             .reclaim()
             .ok_or_else(|| Error::Config("the machine's guest returns no memory".into()))?
             .hold(bytes),
-        Request::NetworkCable(plugged) => {
+        Request::NetworkCable(_) | Request::ConnectNetwork(_) | Request::NetworkStats => {
             if inputs.network.is_empty() {
                 return Err(Error::Config("the machine has no network adapter".into()));
             }
-            for adapter in &inputs.network {
-                adapter.plug(plugged);
+            let slot = current.slot.lock().unwrap();
+            if !matches!(request, Request::NetworkStats) {
+                slot.update_network_link();
+            }
+            // A format-1 manager may still send a physical cable update.
+            if !matches!(request, Request::NetworkCable(_)) {
+                let (received, sent) = current.traffic.totals();
+                let linked = slot.network_linked();
+                let connected = !slot.network_disconnected;
+                drop(slot);
+                events(Event::NetworkStats {
+                    received,
+                    sent,
+                    linked,
+                    connected,
+                });
             }
         }
         // A reset rebuilds the machine with the disc and the diskette the

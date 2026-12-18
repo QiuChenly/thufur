@@ -8,20 +8,20 @@ struct USBMenu: View {
   @ObservedObject var model: AppModel
   @ObservedObject var accessories: USBAccessories
   let machine: Machine
+  var compact = false
   private var canChange: Bool {
     [.running, .paused].contains(machine.state.status) && !model.unavailable(id: machine.id)
   }
 
   var body: some View {
-    Menu(L10n.usbDevices.text, systemImage: "cable.connector") {
-      if SystemVMM.local && !SystemVMM.ready {
+    Menu {
+      if SystemVMM.local && !model.systemVMMReady {
         Text(L10n.systemVMMSetup.text)
-      } else if SystemVMM.ready && !SystemVMM.direct(machine) {
-        Text(L10n.directUSB.text)
-        Text(L10n.systemVMMNotice.text)
-      } else if !SystemVMM.ready && !USBAccessories.available {
+      } else if SystemVMM.local && machine.state.directUsb != true {
+        Text(L10n.directUSBNextStart.text)
+      } else if !SystemVMM.local && !USBAccessories.available {
         Text(L10n.usbDevicesNeedMacOS27.text)
-      } else if !SystemVMM.ready && !Entitlements.usbAccessories {
+      } else if !SystemVMM.local && !Entitlements.usbAccessories {
         Text(L10n.usbDevicesNotPermitted.text)
       } else if let failure = accessories.failure {
         Text(failure)
@@ -33,7 +33,7 @@ struct USBMenu: View {
             isOn: Binding(
               get: { holder == machine.id },
               set: { on in
-                if on && SystemVMM.ready {
+                if on && SystemVMM.local {
                   confirmCapture(accessory)
                 } else if on {
                   accessories.attach(accessory, to: machine.id)
@@ -59,13 +59,27 @@ struct USBMenu: View {
         if !accessories.accessories.isEmpty || !machine.state.usb.isEmpty {
           Divider()
         }
-        if SystemVMM.ready {
+        if SystemVMM.local {
           Button(L10n.refreshUSB.text) { accessories.refresh() }
         } else {
           Button(L10n.connectUSBDevice.text, action: explainConnecting)
         }
       }
+    } label: {
+      if compact {
+        Image(systemName: "cable.connector")
+          .overlay(alignment: .topTrailing) {
+            if !machine.state.usb.isEmpty {
+              Circle().fill(Color.accentColor).frame(width: 5, height: 5).offset(x: 3, y: -2)
+            }
+          }
+          .accessibilityLabel(L10n.usbDevices.text)
+      } else {
+        Label(L10n.usbDevices.text, systemImage: "cable.connector")
+      }
     }
+    .menuIndicator(compact ? .hidden : .automatic)
+    .help(L10n.usbDevices.text)
   }
 
   /// Exclusive access detaches macOS drivers, including mounted storage.
