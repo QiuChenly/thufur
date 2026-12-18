@@ -14,9 +14,14 @@ struct USBMenu: View {
 
   var body: some View {
     Menu(L10n.usbDevices.text, systemImage: "cable.connector") {
-      if !USBAccessories.available {
+      if SystemVMM.local && !SystemVMM.ready {
+        Text(L10n.systemVMMSetup.text)
+      } else if SystemVMM.ready && !SystemVMM.direct(machine) {
+        Text(L10n.directUSB.text)
+        Text(L10n.systemVMMNotice.text)
+      } else if !SystemVMM.ready && !USBAccessories.available {
         Text(L10n.usbDevicesNeedMacOS27.text)
-      } else if !Entitlements.usbAccessories {
+      } else if !SystemVMM.ready && !Entitlements.usbAccessories {
         Text(L10n.usbDevicesNotPermitted.text)
       } else if let failure = accessories.failure {
         Text(failure)
@@ -28,7 +33,9 @@ struct USBMenu: View {
             isOn: Binding(
               get: { holder == machine.id },
               set: { on in
-                if on {
+                if on && SystemVMM.ready {
+                  confirmCapture(accessory)
+                } else if on {
                   accessories.attach(accessory, to: machine.id)
                 } else {
                   accessories.detach(accessory.id, from: machine.id)
@@ -52,7 +59,25 @@ struct USBMenu: View {
         if !accessories.accessories.isEmpty || !machine.state.usb.isEmpty {
           Divider()
         }
-        Button(L10n.connectUSBDevice.text, action: explainConnecting)
+        if SystemVMM.ready {
+          Button(L10n.refreshUSB.text) { accessories.refresh() }
+        } else {
+          Button(L10n.connectUSBDevice.text, action: explainConnecting)
+        }
+      }
+    }
+  }
+
+  /// Exclusive access detaches macOS drivers, including mounted storage.
+  private func confirmCapture(_ accessory: USBAccessory) {
+    DispatchQueue.main.async {
+      let alert = NSAlert()
+      alert.messageText = accessory.name
+      alert.informativeText = L10n.captureUSBNotice.text
+      alert.addButton(withTitle: L10n.cancel.text)
+      alert.addButton(withTitle: L10n.connectUSBDeviceTitle.text)
+      if alert.runModal() == .alertSecondButtonReturn {
+        accessories.attach(accessory, to: machine.id)
       }
     }
   }

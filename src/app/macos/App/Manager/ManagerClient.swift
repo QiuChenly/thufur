@@ -67,12 +67,18 @@ actor ManagerClient {
     stateChanged: @escaping @MainActor @Sendable () -> Void = {},
     desktopChanged: @escaping @MainActor @Sendable () -> Void = {}
   ) throws {
+    let id = Bundle.main.bundleIdentifier!
+    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[
+      0]
+    // An existing local library stays in its original container, without copying disks.
+    let previous = FileManager.default.homeDirectoryForCurrentUser
+      .appendingPathComponent(
+        "Library/Containers/\(id)/Data/Library/Application Support/\(id)/Machines")
+    let existing = SystemVMM.local && FileManager.default.fileExists(atPath: previous.path)
     let root =
-      libraryPath
-      ?? FileManager.default
-      .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent(Bundle.main.bundleIdentifier!)
-      .appendingPathComponent("Machines").path
+      libraryPath ?? (existing ? previous : support.appendingPathComponent("\(id)/Machines")).path
+    // Establish the launch policy before the manager can restore a machine.
+    _ = SystemVMM.ready
     var paths = [
       "vmm": Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/thufur").path,
       "firmware": Bundle.main.resourceURL!.appendingPathComponent("Firmware").path,

@@ -277,7 +277,10 @@ impl<V: Vm + Send> Runtime<V> {
         thread::scope(|scope| {
             if !parts.paced.is_empty() {
                 let running = &running;
-                let thread = scope.spawn(move || self.pace(running));
+                let thread = scope.spawn(move || {
+                    crate::host::file::assume_owner();
+                    self.pace(running)
+                });
                 for device in &parts.paced {
                     if let Some(wake) = device.wake() {
                         wake.set(Some(thread.thread().clone()));
@@ -288,6 +291,8 @@ impl<V: Vm + Send> Runtime<V> {
                 let (phase, fail, running, states) = (&phase, &fail, &running, &states);
                 let (resume, holding, ending) = (&resume, &holding, &ending);
                 scope.spawn(move || {
+                    // MMIO can synchronously persist TPM and firmware state.
+                    crate::host::file::assume_owner();
                     let vcpu = parts.vm.vcpu(index);
                     phase.wait();
                     phase.wait();

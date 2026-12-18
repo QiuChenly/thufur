@@ -11,6 +11,54 @@ use std::{
     },
 };
 
+#[cfg(target_os = "macos")]
+static OWNER: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "macos")]
+unsafe extern "C" {
+    fn pthread_setugid_np(uid: u32, gid: u32) -> i32;
+    fn pthread_getugid_np(uid: *mut u32, gid: *mut u32) -> i32;
+}
+
+/// Bind this instance to the console user authenticated by the launcher.
+#[cfg(target_os = "macos")]
+pub fn set_owner(uid: u32, gid: u32) -> Result<(), String> {
+    // SAFETY: geteuid has no arguments or side effects.
+    if unsafe { libc::geteuid() } != 0 || !(501..=i32::MAX as u32).contains(&uid) || gid == 0 {
+        return Err("Invalid worker or session identity.".into());
+    }
+    OWNER
+        .set((uid, gid))
+        .map_err(|_| "The session already has an owner.".into())
+}
+
+/// Only the installed worker has a separate device and filesystem identity.
+#[cfg(target_os = "macos")]
+pub fn has_owner() -> bool {
+    OWNER.get().is_some()
+}
+
+/// Set a permanent thread override before opening any machine files. A worker
+/// unable to adopt its owner must never continue the same operation as root.
+#[inline]
+pub fn assume_owner() {
+    #[cfg(target_os = "macos")]
+    if let Some(&(uid, gid)) = OWNER.get() {
+        let (mut current, mut group) = (0, 0);
+        // SAFETY: these calls affect only the calling thread, with live outputs.
+        let ok = unsafe {
+            (pthread_getugid_np(&mut current, &mut group) == 0 && (current, group) == (uid, gid))
+                || (pthread_setugid_np(uid, gid) == 0
+                    && pthread_getugid_np(&mut current, &mut group) == 0
+                    && (current, group) == (uid, gid))
+        };
+        if !ok {
+            eprintln!("Cannot adopt the session owner's file credentials.");
+            std::process::abort();
+        }
+    }
+}
+
 pub fn socket_buffers(socket: &UnixDatagram, receive: usize, send: usize) -> io::Result<()> {
     for (option, size) in [(libc::SO_RCVBUF, receive), (libc::SO_SNDBUF, send)] {
         let size = size as libc::c_int;

@@ -19,7 +19,7 @@ use std::{
     fs, io,
     os::unix::net::UnixStream,
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::{Command, ExitStatus, Stdio},
     sync::{Arc, Mutex, mpsc},
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -34,6 +34,66 @@ const ANSWER: Duration = Duration::from_secs(180);
 const LOOK: Duration = Duration::from_millis(50);
 /// What a request returns once the user forces a stop while it waits.
 const FORCED: &str = "The machine was forced to stop.";
+
+#[cfg(target_os = "macos")]
+mod launcher;
+
+/// The same decision governs both host device ownership and spawning.
+pub(super) fn direct(config: &Config) -> bool {
+    #[cfg(target_os = "macos")]
+    return launcher::enabled(
+        config.network.enabled && config.network.mode == crate::config::NetworkMode::Bridged,
+    );
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = config;
+        false
+    }
+}
+
+pub(super) enum Child {
+    Local(std::process::Child),
+    #[cfg(target_os = "macos")]
+    System(launcher::Worker),
+}
+
+impl Child {
+    /// Report the actual VMM pid to the window and USB lifecycle observers.
+    pub(super) fn id(&self) -> u32 {
+        match self {
+            Self::Local(child) => child.id(),
+            #[cfg(target_os = "macos")]
+            Self::System(worker) => worker.pid,
+        }
+    }
+
+    /// Observe termination without blocking the manager's command loop.
+    fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
+        match self {
+            Self::Local(child) => child.try_wait(),
+            #[cfg(target_os = "macos")]
+            Self::System(worker) => worker.status(false),
+        }
+    }
+
+    /// Do not release machine storage while a worker is still exiting.
+    fn wait(&mut self) -> io::Result<()> {
+        match self {
+            Self::Local(child) => child.wait().map(drop),
+            #[cfg(target_os = "macos")]
+            Self::System(worker) => worker.status(true).map(drop),
+        }
+    }
+
+    /// Force stop is scoped to this session's original process.
+    fn kill(&mut self) -> io::Result<()> {
+        match self {
+            Self::Local(child) => child.kill(),
+            #[cfg(target_os = "macos")]
+            Self::System(worker) => worker.stop(),
+        }
+    }
+}
 
 struct Process(Child);
 
@@ -103,11 +163,24 @@ pub(super) fn spawn(
     runtime: &Path,
     start: &protocol::Start,
     translate: bool,
-) -> Result<(Child, UnixStream), String> {
+    config: &Config,
+) -> Result<(Child, UnixStream, Tail), String> {
     let (socket, peer) = UnixStream::pair().map_err(|e| e.to_string())?;
+    // No host interface name is encoded into a file path or a saved device.
+    if direct(config) {
+        let interface = (config.network.enabled
+            && config.network.mode == crate::config::NetworkMode::Bridged)
+            .then(|| config.network.interface.as_deref().unwrap_or_default());
+        protocol::send(&socket, &(*config.id.as_bytes(), interface)).map_err(|e| e.to_string())?;
+    }
     protocol::send(&socket, &protocol::VERSION).map_err(|e| e.to_string())?;
     protocol::send(&socket, start).map_err(|e| e.to_string())?;
-    let child = Command::new(&resources.vmm)
+    #[cfg(target_os = "macos")]
+    if direct(config) {
+        let (worker, log) = launcher::Worker::start(&peer, translate).map_err(|e| e.to_string())?;
+        return Ok((Child::System(worker), socket, Tail::follow(log)));
+    }
+    let mut child = Command::new(&resources.vmm)
         .args(["vm", "--control", "0"])
         .args(translate.then_some("--translate"))
         .current_dir(runtime)
@@ -117,7 +190,8 @@ pub(super) fn spawn(
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Cannot start the bundled VMM: {e}"))?;
-    Ok((child, socket))
+    let log = Tail::follow(child.stderr.take().unwrap());
+    Ok((Child::Local(child), socket, log))
 }
 
 struct Connection {

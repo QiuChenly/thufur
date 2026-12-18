@@ -3,6 +3,8 @@
 //! the app as its VMM worker.
 mod about;
 mod bundle;
+#[cfg(target_os = "macos")]
+mod direct;
 mod discard;
 mod disk;
 mod mcp;

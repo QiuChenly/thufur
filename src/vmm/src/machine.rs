@@ -200,6 +200,8 @@ pub struct Nic {
 #[derive(Clone)]
 pub enum Network {
     User(user::Config),
+    /// A link owned by this VMM, independent of the guest's current boot.
+    Direct(Arc<dyn crate::host::net::Direct>),
     /// A network outside this process: the socket to bind and the one to send to.
     Socket {
         local: PathBuf,
@@ -236,6 +238,10 @@ fn adapter<D: PciDevice + NetworkAdapter + 'static>(
     }
     let mut backend: Arc<dyn Backend> = match nic.network {
         Network::User(config) => User::start(config, weak).map(|user| user as _),
+        Network::Direct(link) => {
+            link.connect(weak);
+            Ok(link as Arc<dyn Backend>)
+        }
         Network::Socket { local, peer } => {
             Socket::start(&local, &peer, weak).map(|socket| socket as _)
         }

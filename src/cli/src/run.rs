@@ -495,6 +495,10 @@ pub fn worker(fd: i32, translate: bool) -> Result<(), String> {
     // SAFETY: the app passes this process one end of a socket at `fd`, which
     // nothing else here owns.
     let stream = UnixStream::from(unsafe { OwnedFd::from_raw_fd(fd) });
+    #[cfg(target_os = "macos")]
+    let bridge = crate::direct::initialize(&stream)?;
+    #[cfg(not(target_os = "macos"))]
+    let bridge = None;
     match protocol::receive::<u32>(&stream) {
         Ok(Some(protocol::VERSION)) => {}
         Ok(Some(version)) => {
@@ -511,6 +515,8 @@ pub fn worker(fd: i32, translate: bool) -> Result<(), String> {
         Ok(None) => return Ok(()),
         Err(error) => return Err(format!("reading the machine: {error}")),
     };
+    #[cfg(target_os = "macos")]
+    let start = crate::direct::prepare(start, bridge.is_some())?;
     let reader = stream.try_clone().map_err(|e| e.to_string())?;
     let writer = Mutex::new(stream);
     let requests = std::iter::from_fn(move || {
@@ -533,6 +539,7 @@ pub fn worker(fd: i32, translate: bool) -> Result<(), String> {
         events,
         firmware_log(None),
         control::Frontend {
+            bridge,
             translate,
             ..frontend()
         },

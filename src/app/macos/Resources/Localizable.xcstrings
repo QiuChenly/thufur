@@ -7841,6 +7841,87 @@
         }
       }
     },
+    "systemVMM" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "System VMM" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "システム VMM" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "系统级 VMM" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "系統層級 VMM" } }
+      }
+    },
+    "systemVMMAuthorize" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Authorize System VMM…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "システム VMM を許可…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "授权系统级 VMM…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "授權系統層級 VMM…" } }
+      }
+    },
+    "systemVMMDisable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove System VMM…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "システム VMM を削除…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "移除系统级 VMM…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "移除系統層級 VMM…" } }
+      }
+    },
+    "systemVMMSetup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Authorize Thufur to use bridged networking and USB passthrough." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "許可すると、ブリッジ接続と USB パススルーが使えます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "授权后可使用桥接网络和 USB 直通。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "授權後可使用橋接網路和 USB 直通。" } }
+      }
+    },
+    "systemVMMRestart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reopen Thufur to apply changes." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "変更を反映するには Thufur を開き直してください。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请重新打开 Thufur 使更改生效。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "請重新開啟 Thufur 使變更生效。" } }
+      }
+    },
+    "directUSB" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "USB Passthrough" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "USB パススルー" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "USB 直通" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "USB 直通" } }
+      }
+    },
+    "systemVMMNotice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Let all virtual machines use USB devices connected to your Mac." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "すべての仮想マシンで Mac に接続した USB デバイスを直接使えます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "让所有虚拟机都能直接使用 Mac 上的 USB 设备。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "讓所有虛擬機器都能直接使用 Mac 上的 USB 裝置。" } }
+      }
+    },
+    "refreshUSB" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Refresh USB Devices" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "USB デバイスを更新" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "刷新 USB 设备" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "重新整理 USB 裝置" } }
+      }
+    },
+    "captureUSBNotice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The Mac will lose access until you disconnect the device from the guest. Unmount all its volumes first. Do not capture your only keyboard or mouse." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ゲストから切断するまで Mac はこのデバイスを使えません。すべてのボリュームを先にマウント解除してください。唯一のキーボードやマウスは接続しないでください。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "直通期间 Mac 将无法使用该设备。请先卸载该设备的所有卷，避免数据丢失。请勿直通唯一的键盘或鼠标。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "直通期間 Mac 將無法使用此裝置。請先卸載裝置的所有卷宗，避免資料遺失。請勿直通唯一的鍵盤或滑鼠。" } }
+      }
+    },
     "usbDevicesNeedMacOS27" : {
       "extractionState" : "manual",
       "localizations" : {

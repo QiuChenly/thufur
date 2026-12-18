@@ -1,7 +1,10 @@
-import AccessoryAccess
 import Foundation
 import IOKit
 import XPC
+
+#if canImport(AccessoryAccess)
+  import AccessoryAccess
+#endif
 
 struct USBAccessory: Identifiable, Encodable, Sendable {
   /// Its registry ID, which also names it to the manager. A device that
@@ -35,7 +38,10 @@ struct USBAccessory: Identifiable, Encodable, Sendable {
 @MainActor
 final class USBAccessories: ObservableObject {
   @Published private(set) var accessories: [USBAccessory] = [] {
-    didSet { share() }
+    didSet {
+      // Enumerating host devices grants no USB access to automation clients.
+      if !SystemVMM.ready { share() }
+    }
   }
   /// Why the system did not take the listener, if it refused it.
   @Published private(set) var failure: String?
@@ -53,31 +59,83 @@ final class USBAccessories: ObservableObject {
   /// an older list never arrives after a newer one.
   private var sharing: Task<Void, Never>?
 
+  /// Older SDKs cannot register a listener even on a newer system.
   nonisolated static var available: Bool {
-    if #available(macOS 27, *) { true } else { false }
+    #if canImport(AccessoryAccess)
+      if #available(macOS 27, *) { true } else { false }
+    #else
+      false
+    #endif
   }
 
+  /// Keep the model for detach requests even when discovery is unavailable.
   func start(model: AppModel) {
     self.model = model
-    guard #available(macOS 27, *), Entitlements.usbAccessories, listener == nil else { return }
-    let listener = Listener(
-      connected: { [weak self] accessory in
-        Task { @MainActor in self?.connected(accessory, given: true) }
-      },
-      disconnected: { [weak self] id in
-        Task { @MainActor in self?.disconnected(id) }
-      })
-    self.listener = listener
-    AAUSBAccessoryManager.shared.registerListener(listener, matchingCriteria: []) {
-      [weak self] connected, error in
-      let accessories = connected.compactMap(USBAccessory.init)
-      let failure = error?.localizedDescription
-      Task { @MainActor in
-        guard let self else { return }
-        self.failure = failure
-        for accessory in accessories { self.connected(accessory, given: false) }
-      }
+    if SystemVMM.ready {
+      refresh()
+      return
     }
+    #if canImport(AccessoryAccess)
+      guard #available(macOS 27, *), Entitlements.usbAccessories, listener == nil else { return }
+      let listener = Listener(
+        connected: { [weak self] accessory in
+          Task { @MainActor in self?.connected(accessory, given: true) }
+        },
+        disconnected: { [weak self] id in
+          Task { @MainActor in self?.disconnected(id) }
+        })
+      self.listener = listener
+      AAUSBAccessoryManager.shared.registerListener(listener, matchingCriteria: []) {
+        [weak self] connected, error in
+        let accessories = connected.compactMap(USBAccessory.init)
+        let failure = error?.localizedDescription
+        Task { @MainActor in
+          guard let self else { return }
+          self.failure = failure
+          for accessory in accessories { self.connected(accessory, given: false) }
+        }
+      }
+    #endif
+  }
+
+  /// List external devices on demand. Only an explicit selection captures a device.
+  func refresh() {
+    guard SystemVMM.ready else { return }
+    var iterator: io_iterator_t = 0
+    guard
+      IOServiceGetMatchingServices(
+        kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iterator) == KERN_SUCCESS
+    else {
+      accessories = []
+      return
+    }
+    defer { IOObjectRelease(iterator) }
+    var devices: [USBAccessory] = []
+    while case let service = IOIteratorNext(iterator), service != 0 {
+      defer { IOObjectRelease(service) }
+      let property = { (name: String) in
+        IORegistryEntryCreateCFProperty(service, name as CFString, kCFAllocatorDefault, 0)?
+          .takeRetainedValue()
+      }
+      var id: UInt64 = 0
+      guard IORegistryEntryGetRegistryEntryID(service, &id) == KERN_SUCCESS, id != 0,
+        (property("Built-In") as? Bool) != true,
+        let deviceClass = property("bDeviceClass") as? NSNumber, deviceClass.intValue != 9,
+        let vendor = property("idVendor") as? NSNumber,
+        let product = property("idProduct") as? NSNumber
+      else { continue }
+      let name = (property("USB Product Name") as? String) ?? L10n.unnamedDevice.text
+      let speed = (property("Device Speed") as? NSNumber)?.intValue ?? 2
+      let label = String(format: "%@ (%04X:%04X)", name, vendor.uint16Value, product.uint16Value)
+      // The registry ID uniquely names this insertion, including for identical devices.
+      let bytes = withUnsafeBytes(of: id.littleEndian) { Array("TUSB".utf8) + $0 }
+      devices.append(
+        USBAccessory(
+          id: id, name: label, vendor: vendor.uint16Value,
+          product: product.uint16Value, speed: [0: "low", 1: "full", 2: "high"][speed] ?? "super",
+          identity: String(id), representation: bytes))
+    }
+    accessories = devices.sorted { $0.id < $1.id }
   }
 
   func machine(holding id: UInt64) -> Machine? {
@@ -101,6 +159,8 @@ final class USBAccessories: ObservableObject {
   /// Follows the machines' devices, and gives a device back to the machine
   /// it was on once that machine runs again.
   func machinesChanged(_ machines: [Machine]) {
+    // A local capture is authorized for one running instance only.
+    guard !SystemVMM.ready else { return }
     for machine in machines {
       for device in machine.state.usb {
         if let identity = accessories.first(where: { $0.id == device.id })?.identity {
@@ -193,62 +253,64 @@ final class USBAccessories: ObservableObject {
   }
 }
 
-@available(macOS 27, *)
-extension USBAccessory {
-  init?(_ accessory: AAUSBAccessory) {
-    let representation = accessory.createXPCRepresentation()
-    guard let bytes = xpc_data_get_bytes_ptr(representation) else { return nil }
-    self.representation = Array(
-      UnsafeRawBufferPointer(start: bytes, count: xpc_data_get_length(representation)))
-    id = accessory.registryID
-    let descriptor = [UInt8](accessory.deviceDescriptorData)
-    let word = { (at: Int) in
-      descriptor.count > at + 1 ? UInt16(descriptor[at]) | UInt16(descriptor[at + 1]) << 8 : 0
-    }
-    (vendor, product) = (word(8), word(10))
-    let service = IOServiceGetMatchingService(kIOMainPortDefault, IORegistryEntryIDMatching(id))
-    defer { if service != 0 { IOObjectRelease(service) } }
-    let property = { (keys: [String]) -> Any? in
-      keys.lazy.compactMap {
-        IORegistryEntryCreateCFProperty(service, $0 as CFString, kCFAllocatorDefault, 0)?
-          .takeRetainedValue()
-      }.first
-    }
-    let title = property(["USB Product Name", "kUSBProductString"]) as? String
-    name = title.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.unnamedDevice.text
-    // kUSBDeviceSpeedLow through kUSBDeviceSpeedSuper and above.
-    speed =
-      switch (property(["Device Speed"]) as? NSNumber)?.intValue {
-      case 0: "low"
-      case 1: "full"
-      case 2, nil: "high"
-      default: "super"
+#if canImport(AccessoryAccess)
+  @available(macOS 27, *)
+  extension USBAccessory {
+    init?(_ accessory: AAUSBAccessory) {
+      let representation = accessory.createXPCRepresentation()
+      guard let bytes = xpc_data_get_bytes_ptr(representation) else { return nil }
+      self.representation = Array(
+        UnsafeRawBufferPointer(start: bytes, count: xpc_data_get_length(representation)))
+      id = accessory.registryID
+      let descriptor = [UInt8](accessory.deviceDescriptorData)
+      let word = { (at: Int) in
+        descriptor.count > at + 1 ? UInt16(descriptor[at]) | UInt16(descriptor[at + 1]) << 8 : 0
       }
-    let serial = property(["USB Serial Number", "kUSBSerialNumberString"]) as? String
-    let location = (property(["locationID"]) as? NSNumber)?.uint32Value ?? 0
-    let place = serial.flatMap { $0.isEmpty ? nil : $0 } ?? "@\(String(location, radix: 16))"
-    identity = "\(String(vendor, radix: 16)):\(String(product, radix: 16)) \(place)"
+      (vendor, product) = (word(8), word(10))
+      let service = IOServiceGetMatchingService(kIOMainPortDefault, IORegistryEntryIDMatching(id))
+      defer { if service != 0 { IOObjectRelease(service) } }
+      let property = { (keys: [String]) -> Any? in
+        keys.lazy.compactMap {
+          IORegistryEntryCreateCFProperty(service, $0 as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue()
+        }.first
+      }
+      let title = property(["USB Product Name", "kUSBProductString"]) as? String
+      name = title.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.unnamedDevice.text
+      // kUSBDeviceSpeedLow through kUSBDeviceSpeedSuper and above.
+      speed =
+        switch (property(["Device Speed"]) as? NSNumber)?.intValue {
+        case 0: "low"
+        case 1: "full"
+        case 2, nil: "high"
+        default: "super"
+        }
+      let serial = property(["USB Serial Number", "kUSBSerialNumberString"]) as? String
+      let location = (property(["locationID"]) as? NSNumber)?.uint32Value ?? 0
+      let place = serial.flatMap { $0.isEmpty ? nil : $0 } ?? "@\(String(location, radix: 16))"
+      identity = "\(String(vendor, radix: 16)):\(String(product, radix: 16)) \(place)"
+    }
   }
-}
 
-@available(macOS 27, *)
-private final class Listener: NSObject, AAUSBAccessoryListener, Sendable {
-  let connected: @Sendable (USBAccessory) -> Void
-  let disconnected: @Sendable (UInt64) -> Void
+  @available(macOS 27, *)
+  private final class Listener: NSObject, AAUSBAccessoryListener, Sendable {
+    let connected: @Sendable (USBAccessory) -> Void
+    let disconnected: @Sendable (UInt64) -> Void
 
-  init(
-    connected: @escaping @Sendable (USBAccessory) -> Void,
-    disconnected: @escaping @Sendable (UInt64) -> Void
-  ) {
-    self.connected = connected
-    self.disconnected = disconnected
+    init(
+      connected: @escaping @Sendable (USBAccessory) -> Void,
+      disconnected: @escaping @Sendable (UInt64) -> Void
+    ) {
+      self.connected = connected
+      self.disconnected = disconnected
+    }
+
+    func usbAccessoryDidConnect(_ accessory: AAUSBAccessory) {
+      if let accessory = USBAccessory(accessory) { connected(accessory) }
+    }
+
+    func usbAccessoryDidDisconnect(_ accessory: AAUSBAccessory) {
+      disconnected(accessory.registryID)
+    }
   }
-
-  func usbAccessoryDidConnect(_ accessory: AAUSBAccessory) {
-    if let accessory = USBAccessory(accessory) { connected(accessory) }
-  }
-
-  func usbAccessoryDidDisconnect(_ accessory: AAUSBAccessory) {
-    disconnected(accessory.registryID)
-  }
-}
+#endif

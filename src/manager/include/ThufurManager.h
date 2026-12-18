@@ -37,6 +37,14 @@ typedef struct {
     uint64_t width, height;
 } ThufurFrameSet;
 
+#ifdef __APPLE__
+// The local GUI registers the authenticated launcher before opening its
+// library.
+void thufur_register_launcher(int32_t (*launch)(int32_t, int32_t, int32_t,
+                                                bool),
+                              bool usb);
+#endif
+
 ThufurManager *thufur_manager_open(const char *library_path,
                                    const char *resources_json, char **error);
 char *thufur_manager_request(ThufurManager *, const char *request_json);

@@ -16,7 +16,7 @@ use std::{
     ffi::{CStr, CString, c_char, c_int, c_void},
     io,
     os::unix::net::UnixDatagram,
-    path::{Path, PathBuf},
+    path::Path,
     ptr::NonNull,
     sync::{
         Arc, Mutex,
@@ -358,8 +358,11 @@ impl Drop for Interface {
     }
 }
 
-/// One of the Mac's interfaces carrying the bridge's frames; vmnet's go to
-/// the VMM from its callback.
+/// A direct guest adapter or the app's datagram transport. The callback
+/// borrows vmnet's frame for the duration of one receive operation.
+type Receive = Arc<dyn Fn(&[u8]) + Send + Sync>;
+
+/// One of the Mac's interfaces carrying the bridge's frames.
 struct Link {
     name: String,
     interface: Interface,
@@ -367,20 +370,17 @@ struct Link {
 }
 
 impl Link {
-    /// Starts the machine `id` on `name`, sending what arrives through
-    /// `socket` to the VMM's `peer`.
-    fn open(name: &str, id: &Uuid, socket: &UnixDatagram, peer: &Path) -> Result<Self, String> {
+    /// vmnet owns the callback until the interface stops.
+    fn open(name: &str, id: &Uuid, receive: Receive) -> Result<Self, String> {
         let (interface, mac, packet_size) = Interface::start(name, id)?;
-        let sender = socket.try_clone().map_err(|e| e.to_string())?;
-        let peer = peer.to_path_buf();
         let handle = interface.handle;
         let buffer = Mutex::new(vec![0; packet_size.max(1)]);
         let packets = RcBlock::new(move |_event: u32, _details: Object| {
             let mut frame = buffer.lock().unwrap();
             while let Some(size) = Interface::read(handle, &mut frame) {
-                // The VMM may not have bound yet or may be full; a frame is
-                // lost then, as on a wire.
-                let _ = sender.send_to(&frame[..size], &peer);
+                if let Some(bytes) = frame.get(..size) {
+                    receive(bytes);
+                }
             }
         });
         // SAFETY: vmnet copies the callback, which ends with the interface.
@@ -412,8 +412,7 @@ struct Relay {
     /// machine's ID at a time.
     moving: Mutex<()>,
     id: Uuid,
-    socket: UnixDatagram,
-    peer: PathBuf,
+    receive: Receive,
     /// The address the guest's adapter took at the start.
     mac: [u8; 6],
     report: Mutex<Option<Report>>,
@@ -476,7 +475,7 @@ impl Relay {
         let Some(target) = target else { return };
         // The address follows the ID, so the guest's adapter keeps it; were
         // it another, the guest stays unplugged until the next change.
-        let Some(link) = Link::open(&target, &self.id, &self.socket, &self.peer)
+        let Some(link) = Link::open(&target, &self.id, Arc::clone(&self.receive))
             .ok()
             .filter(|link| link.mac == self.mac)
         else {
@@ -626,28 +625,21 @@ pub struct Bridge {
     thread: Option<JoinHandle<()>>,
 }
 
-impl Bridged for Bridge {
-    /// Bridges to the first interface in the Mac's service order with a
-    /// link without an `interface`.
-    fn start(
+impl Bridge {
+    /// Keeps the interface in the calling process, including across guest resets.
+    pub fn direct(
         interface: Option<&str>,
-        id: &Uuid,
-        local: &Path,
-        peer: &Path,
+        id: [u8; 16],
+        receive: impl Fn(&[u8]) + Send + Sync + 'static,
     ) -> Result<Self, String> {
         let name = match interface {
-            Some(name) => name.to_owned(),
+            Some(name) if interfaces().iter().any(|offered| offered == name) => name.to_owned(),
+            Some(_) => return Err("This interface cannot be bridged.".into()),
             None => automatic().ok_or("This Mac has no network interface to bridge to.")?,
         };
-        let socket = UnixDatagram::bind(local).map_err(|e| e.to_string())?;
-        sockopt::set_socket_recv_buffer_size(&socket, RECEIVE_BUFFER)
-            .and_then(|()| sockopt::set_socket_send_buffer_size(&socket, SEND_BUFFER))
-            .map_err(|e| e.to_string())?;
-        let link = Link::open(&name, id, &socket, peer)?;
-        let reader = socket.try_clone().map_err(|e| e.to_string())?;
-        reader
-            .set_read_timeout(Some(STOP_POLL))
-            .map_err(|e| e.to_string())?;
+        let id = Uuid::from_bytes(id);
+        let receive: Receive = Arc::new(receive);
+        let link = Link::open(&name, &id, Arc::clone(&receive))?;
         let relay = Arc::new(Relay {
             mac: link.mac,
             state: Mutex::new(RelayState {
@@ -656,9 +648,8 @@ impl Bridged for Bridge {
                 ended: false,
             }),
             moving: Mutex::new(()),
-            id: *id,
-            socket,
-            peer: peer.to_path_buf(),
+            id,
+            receive,
             report: Mutex::new(None),
         });
         let mut bridge = Self {
@@ -672,6 +663,36 @@ impl Bridged for Bridge {
             // A change while the link started went unwatched.
             relay.follow();
         }
+        Ok(bridge)
+    }
+
+    /// Send the adapter's existing buffer without a second packet queue.
+    pub fn transmit(&self, frame: &mut [u8]) {
+        self.relay.send(frame);
+    }
+}
+
+impl Bridged for Bridge {
+    /// The entitled GUI and CLI still use their datagram transport.
+    fn start(
+        interface: Option<&str>,
+        id: &Uuid,
+        local: &Path,
+        peer: &Path,
+    ) -> Result<Self, String> {
+        let socket = UnixDatagram::bind(local).map_err(|e| e.to_string())?;
+        sockopt::set_socket_recv_buffer_size(&socket, RECEIVE_BUFFER)
+            .and_then(|()| sockopt::set_socket_send_buffer_size(&socket, SEND_BUFFER))
+            .map_err(|e| e.to_string())?;
+        let reader = socket.try_clone().map_err(|e| e.to_string())?;
+        reader
+            .set_read_timeout(Some(STOP_POLL))
+            .map_err(|e| e.to_string())?;
+        let peer = peer.to_path_buf();
+        let mut bridge = Self::direct(interface, *id.as_bytes(), move |bytes| {
+            let _ = socket.send_to(bytes, &peer);
+        })?;
+        let relay = Arc::clone(&bridge.relay);
         let stopping = Arc::clone(&bridge.stop);
         bridge.thread = Some(
             thread::Builder::new()

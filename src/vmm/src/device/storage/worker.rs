@@ -23,6 +23,8 @@ impl Worker {
         let queued = Arc::new((Mutex::new(0), Condvar::new()));
         let finished = Arc::clone(&queued);
         let thread = thread::Builder::new().name(name.into()).spawn(move || {
+            // Device jobs may reopen media independently of the control thread.
+            crate::host::file::assume_owner();
             for job in receiver {
                 job();
                 let (count, idle) = &*finished;

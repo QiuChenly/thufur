@@ -1,0 +1,77 @@
+#!/bin/sh
+# Build a native development app without requiring the maintainer's signing team
+# or Xcode 27's project reader. Share runtime assembly with the Xcode scheme.
+set -eu
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project_root"
+source_dir=src/app/macos
+work=$project_root/.build/local
+app=$work/Thufur.app
+resources=$app/Contents/Resources
+export MACOSX_DEPLOYMENT_TARGET=14.0
+
+script/build-app manager
+# Stage a fresh bundle so removed resources cannot survive in the signature.
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$resources" "$work/strings"
+cp "$source_dir/Configuration/Info.plist" "$app/Contents/Info.plist"
+plutil -replace CFBundleIdentifier -string moe.zhs.thufur.local "$app/Contents/Info.plist"
+cp "$source_dir/Resources/PrivacyInfo.xcprivacy" "$source_dir/Resources/PrivacyPolicy.txt" "$resources/"
+for catalog in "$source_dir"/Resources/*.xcstrings; do
+    xcrun xcstringstool compile "$catalog" --output-directory "$resources" --serialization-format binary
+done
+xcrun xcstringstool generate-symbols "$source_dir/Resources/Localizable.xcstrings" \
+    --language swift --output-directory "$work/strings"
+
+# Icon Composer 26 understands a Boolean highlight setting. Convert only the
+# build input, preserving the source artwork and the newer SDK's highlight.
+icon=$source_dir/Resources/Thufur.icon
+sdk=$(xcrun --sdk macosx --show-sdk-version)
+if [ "${sdk%%.*}" -lt 27 ]; then
+    ditto "$icon" "$work/Thufur.icon"
+    icon=$work/Thufur.icon
+    plutil -remove features "$icon/icon.json"
+    plutil -replace groups.0.specular -bool true "$icon/icon.json"
+    plutil -convert json "$icon/icon.json"
+fi
+xcrun actool "$icon" --compile "$resources" --platform macosx --app-icon Thufur \
+    --minimum-deployment-target "$MACOSX_DEPLOYMENT_TARGET" --output-partial-info-plist "$work/icons.plist"
+/usr/libexec/PlistBuddy -c "Merge '$work/icons.plist'" "$app/Contents/Info.plist"
+
+# Compiling the whole module preserves the Release scheme's Swift optimization.
+find "$source_dir/App" -name '*.swift' -type f | LC_ALL=C sort >"$work/sources"
+xcrun swiftc -D THUFUR_LOCAL -swift-version 6 -strict-concurrency=complete -O -whole-module-optimization \
+    -target "$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET" -module-name Thufur \
+    -module-cache-path "$work/module-cache" -I "$source_dir/Manager" \
+    @"$work/sources" "$work"/strings/*.swift -L target/release -lthufur_manager \
+    -framework IOSurface -framework CoreFoundation -framework Security -framework SystemConfiguration \
+    -framework MediaPlayer -framework vmnet -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+    -Xlinker -dead_strip -o "$app/Contents/MacOS/Thufur"
+xcrun strip -S -x "$app/Contents/MacOS/Thufur"
+export TARGET_BUILD_DIR=$work CONTENTS_FOLDER_PATH=Thufur.app/Contents
+export UNLOCALIZED_RESOURCES_FOLDER_PATH=$CONTENTS_FOLDER_PATH/Resources
+export FRAMEWORKS_FOLDER_PATH=$CONTENTS_FOLDER_PATH/Frameworks INFOPLIST_PATH=$CONTENTS_FOLDER_PATH/Info.plist
+CODE_SIGNING_ALLOWED=YES EXPANDED_CODE_SIGN_IDENTITY=- script/build-app runtime
+
+# The local distribution authorizes its own system service. Only the store
+# scheme uses the sandbox and its inherited child entitlements.
+helpers=$app/Contents/Helpers
+xcrun clang -fobjc-arc -fblocks -O2 -Wall -Wextra -Werror -framework Foundation \
+    "$source_dir/Launcher/launcher.m" -o "$helpers/thufur-launcher"
+codesign --force --sign - --options runtime --identifier moe.zhs.thufur.local.launcher "$helpers/thufur-launcher"
+codesign --force --sign - --identifier moe.zhs.thufur.local.worker \
+    --entitlements src/vmm/hvf.entitlements "$helpers/thufur"
+codesign --force --sign - --options runtime "$app"
+codesign --verify --deep --strict "$app"
+# Replacing the entire bundle keeps files from previous builds out of the seal.
+mkdir -p dist
+if [ -d dist/Thufur.app ]; then
+    mv dist/Thufur.app "$work/previous.app"
+fi
+if ! mv "$app" dist/Thufur.app; then
+    [ ! -d "$work/previous.app" ] || mv "$work/previous.app" dist/Thufur.app
+    exit 1
+fi
+rm -rf "$work/previous.app"
+codesign --verify --deep --strict dist/Thufur.app
+printf '%s\n' "$project_root/dist/Thufur.app"

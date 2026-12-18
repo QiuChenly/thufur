@@ -237,8 +237,10 @@ impl Session {
                     .map(|image| machine.path.join(image)),
                 false => floppies.first().cloned(),
             };
-            let bridge = (machine.config.network.enabled
-                && machine.config.network.mode == crate::config::NetworkMode::Bridged)
+            let bridged = machine.config.network.enabled
+                && machine.config.network.mode == crate::config::NetworkMode::Bridged;
+            // A system worker owns its interface. Only the normal app binds a relay.
+            let bridge = (bridged && !vmm::direct(&machine.config))
                 .then(|| {
                     Bridge::start(
                         machine.config.network.interface.as_deref(),
@@ -253,13 +255,12 @@ impl Session {
                     &machine.config,
                     &hardware,
                     &ports,
-                    bridge
-                        .as_ref()
-                        .map(|bridge| thufur_vmm_protocol::NetworkBackend::Bridge {
-                            socket: runtime.join("net.vm"),
-                            peer: runtime.join("net"),
-                            mac: bridge.mac(),
-                        }),
+                    bridged.then(|| thufur_vmm_protocol::NetworkBackend::Bridge {
+                        socket: runtime.join("net.vm"),
+                        peer: runtime.join("net"),
+                        // Direct workers assign the real address before constructing the NIC.
+                        mac: bridge.as_ref().map_or([0; 6], Bridged::mac),
+                    }),
                     thufur_config::machine::Files {
                         bundle: &machine.path,
                         disks: &disks,
@@ -291,7 +292,8 @@ impl Session {
             };
             drop(reservations);
             let translate = !machine.config.hardware.accelerated;
-            let (child, socket) = vmm::spawn(resources, &runtime, &start, translate)?;
+            let (child, socket, stderr) =
+                vmm::spawn(resources, &runtime, &start, translate, &machine.config)?;
             let removable = crate::peripherals::Removable {
                 images,
                 optical,
@@ -306,9 +308,11 @@ impl Session {
                         && machine.config.supports_guest_tools()
                 }),
             };
-            Ok((child, archive, hardware, removable, socket, tools, bridge))
+            Ok((
+                child, archive, hardware, removable, socket, tools, bridge, stderr,
+            ))
         })();
-        let (mut child, archive, hardware, removable, socket, tools, bridge) = match setup {
+        let (child, archive, hardware, removable, socket, tools, bridge, stderr) = match setup {
             Ok(values) => values,
             Err(error) => {
                 display.close();
@@ -339,7 +343,6 @@ impl Session {
         let receiver = Arc::clone(&reported.commands);
         let shared_state = Arc::clone(&state);
         let shared_display = Arc::clone(&display);
-        let stderr = logs::Tail::follow(child.stderr.take().unwrap());
         let session_archive = archive.clone();
         let blackberry_device = machine.config.guest.blackberry_device;
         let state_path = machine.path.join(thufur_config::bundle::SAVED_STATE);

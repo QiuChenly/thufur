@@ -7,6 +7,9 @@ struct AppSettingsView: View {
   @AppStorage(AppPreference.smoothScaling.rawValue) private var smoothScaling = false
   @AppStorage(AppPreference.physicalResolution.rawValue) private var physicalResolution = false
   @AppStorage(AppPreference.menuBarIcon.rawValue) private var menuBarIcon = MenuBarIcon.seamless
+  @AppStorage(SystemVMM.usbKey) private var directUSB = false
+  @State private var serviceChanged = false
+  @State private var serviceError: String?
   @State private var navigation = SettingsNavigation()
   @State private var language = AppLanguage.current()
   @State private var notice: Notice?
@@ -49,11 +52,31 @@ struct AppSettingsView: View {
               ForEach(MenuBarIcon.allCases) { Text($0.label).tag($0) }
             }
           }
+          if SystemVMM.local {
+            Section(L10n.systemVMM.text) {
+              if serviceChanged {
+                Text(L10n.systemVMMRestart.text)
+              } else {
+                Toggle(L10n.directUSB.text, isOn: $directUSB)
+                Text((SystemVMM.ready ? L10n.systemVMMNotice : L10n.systemVMMSetup).text)
+                  .foregroundStyle(.secondary)
+                Button((SystemVMM.ready ? L10n.systemVMMDisable : L10n.systemVMMAuthorize).text) {
+                  do {
+                    try SystemVMM.configure(enable: !SystemVMM.ready)
+                    serviceChanged = true
+                  } catch {
+                    serviceError = error.localizedDescription
+                  }
+                }.disabled(model.busy || model.machines.contains { $0.state.pid != nil })
+                if let serviceError { Text(serviceError).foregroundStyle(.red) }
+              }
+            }
+          }
         case .intelligence:
           Section {
             Picker(
               L10n.allowAgents.text,
-              selection: Binding(get: { model.agentAccess }, set: model.setAgentAccess)
+              selection: Binding(get: { model.agentAccess }, set: { model.setAgentAccess($0) })
             ) {
               ForEach(AgentAccess.allCases) { Text($0.label).tag($0) }
             }

@@ -12,6 +12,8 @@ pub type IoObject = u32;
 
 #[link(name = "IOKit", kind = "framework")]
 unsafe extern "C" {
+    pub fn IORegistryEntryIDMatching(id: u64) -> *mut c_void;
+    pub fn IOServiceGetMatchingService(main: u32, matching: *mut c_void) -> IoObject;
     pub fn IOObjectRelease(object: IoObject) -> IOReturn;
     pub fn IOObjectConformsTo(object: IoObject, class: *const c_char) -> u32;
     pub fn IOIteratorNext(iterator: IoObject) -> IoObject;

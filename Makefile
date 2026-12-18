@@ -16,7 +16,7 @@ PORTABLE_CRATES = thufur-svga thufur-shader thufur-svga-device thufur-device-hos
     thufur-vmm-protocol thufur-network thufur-guest thufur-guest-protocol
 LINUX_CRATES = thufur-translator thufur-arm64 thufur-x86 thufur-manager thufur-vmm thufur thufur-svga-adapter thufur-mcp
 
-.PHONY: help deps firmware metal thufur app install-linux driver tools-image package-linux sign-linux release upload dmg \
+.PHONY: help deps firmware metal thufur app app-local install-linux driver tools-image package-linux sign-linux release upload dmg \
     format check-format check check-metal check-vulkan check-vmm check-manager check-app check-driver check-targets
 
 help:
@@ -35,6 +35,8 @@ thufur: ## Build the thufur command, signed for the hypervisor
 	codesign --force --sign - --entitlements src/vmm/hvf.entitlements target/release/thufur
 app: ## Build the macOS app
 	$(MACOS_BUILD) -configuration Release -allowProvisioningUpdates build
+app-local: ## Build an ad hoc signed native macOS app in dist/Thufur.app
+	script/build-local-app
 install-linux: ## Build and install the Linux app under PREFIX, by default ~/.local
 	script/install-linux
 driver: ## Build the test-signed Windows drivers in a container

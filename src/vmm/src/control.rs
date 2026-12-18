@@ -236,6 +236,8 @@ struct Current {
 /// What the front end that runs the VMM gives the machines of a session.
 #[derive(Clone, Default)]
 pub struct Frontend {
+    /// A bridge opened by this worker before it constructs the guest NIC.
+    pub bridge: Option<Arc<dyn crate::host::net::Direct>>,
     /// The display adapters it registers; a machine that names a display
     /// does not build without them.
     pub adapters: Option<Arc<dyn Adapters>>,
@@ -272,9 +274,26 @@ pub fn serve(
         report::set_sink(Some(Arc::new(move |report| events(Event::Report(report)))));
     }
     let current = Arc::<Current>::default();
+    if let Some(link) = &front.bridge {
+        // Preserve the link state across resets without retaining the board.
+        let session = Arc::downgrade(&current);
+        link.on_link(Box::new(move |plugged| {
+            if let Some(session) = session.upgrade() {
+                let mut slot = session.slot.lock().unwrap();
+                slot.network_unplugged = !plugged;
+                if let Some(controls) = &slot.controls {
+                    for adapter in &controls.inputs.network {
+                        adapter.plug(plugged);
+                    }
+                }
+            }
+        }));
+    }
     {
         let (current, events) = (Arc::clone(&current), Arc::clone(&events));
         thread::spawn(move || {
+            // Media insertion and state saves open paths sent by the manager.
+            crate::host::file::assume_owner();
             for Envelope { id, request } in requests {
                 let result = apply(&current, &events, request).map_err(|error| error.to_string());
                 events(Event::Done { id, result });
@@ -525,9 +544,12 @@ fn catalog(machine: &protocol::Machine, events: &Events, front: &Frontend) -> Re
                     }
                 })
             }
-            protocol::NetworkBackend::Bridge { socket, peer, .. } => Network::Socket {
-                local: socket.clone(),
-                peer: peer.clone(),
+            protocol::NetworkBackend::Bridge { socket, peer, .. } => match &front.bridge {
+                Some(link) => Network::Direct(Arc::clone(link)),
+                None => Network::Socket {
+                    local: socket.clone(),
+                    peer: peer.clone(),
+                },
             },
         };
         let capture = network
@@ -539,7 +561,10 @@ fn catalog(machine: &protocol::Machine, events: &Events, front: &Frontend) -> Re
             })
             .transpose()?;
         Ok(Nic {
-            mac: network.mac,
+            mac: match &backend {
+                Network::Direct(link) => link.mac(),
+                _ => network.mac,
+            },
             network: backend,
             capture,
         })

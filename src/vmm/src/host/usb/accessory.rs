@@ -3,7 +3,10 @@
 //! passthrough device's `Host` calls, which run on its worker.
 use super::{
     NOT_READY, SUCCESS, UNDERRUN, failure,
-    iokit::{IORegistryEntryCreateCFProperty, IOReturn, IoObject},
+    iokit::{
+        IOObjectConformsTo, IOObjectRelease, IORegistryEntryCreateCFProperty,
+        IORegistryEntryIDMatching, IOReturn, IOServiceGetMatchingService, IoObject,
+    },
     iousblib::Interfaces,
     removal::Removal,
     worker::Worker,
@@ -18,7 +21,10 @@ use objc2::{
     rc::{Allocated, Retained},
     runtime::{AnyClass, AnyObject},
 };
-use objc2_core_foundation::{CFNumber, CFRetained, CFRunLoop, CFString};
+use objc2_core_foundation::{CFBoolean, CFNumber, CFRetained, CFRunLoop, CFString};
+
+#[link(name = "IOUSBHost", kind = "framework")]
+unsafe extern "C" {}
 use std::{
     ffi::{CStr, c_char, c_void},
     ptr,
@@ -155,8 +161,86 @@ fn accessory_class() -> Result<&'static AnyClass, String> {
         })
 }
 
+/// A direct selection carries an IORegistry ID, never an arbitrary IOService path.
+fn registry_id(bytes: &[u8]) -> Result<u64, String> {
+    let id = bytes
+        .strip_prefix(b"TUSB")
+        .and_then(|v| v.try_into().ok())
+        .map(u64::from_le_bytes)
+        .filter(|&id| id != 0);
+    id.ok_or_else(|| "Invalid USB device selection.".into())
+}
+
+/// Malformed selections must fail before any driver can be detached.
+#[test]
+fn direct_selection_requires_one_nonzero_registry_id() {
+    let mut bytes = b"TUSB".to_vec();
+    assert!(registry_id(&bytes).is_err());
+    bytes.extend(0u64.to_le_bytes());
+    assert!(registry_id(&bytes).is_err());
+    bytes[4..].copy_from_slice(&0x12345678abcdef01u64.to_le_bytes());
+    assert_eq!(registry_id(&bytes).unwrap(), 0x12345678abcdef01);
+    bytes.push(0);
+    assert!(registry_id(&bytes).is_err());
+    assert!(registry_id(b"XXXX12345678").is_err());
+}
+
+/// Select only an external USB device. The registry ID changes on re-enumeration,
+/// so a replacement at the same physical port cannot be captured accidentally.
+fn capture(id: u64) -> Result<Object, String> {
+    // SAFETY: IOKit consumes the matching dictionary and returns a retained service.
+    let service = unsafe {
+        let matching = IORegistryEntryIDMatching(id);
+        if matching.is_null() {
+            return Err("Cannot locate the USB service.".into());
+        }
+        IOServiceGetMatchingService(0, matching)
+    };
+    if service == 0 {
+        return Err("The USB device is no longer connected.".into());
+    }
+    let result = capture_service(service);
+    // SAFETY: IOUSBHostDevice keeps its own reference after initialization.
+    unsafe { IOObjectRelease(service) };
+    result
+}
+
+/// DeviceCapture detaches host drivers. Reject internal devices and hubs even
+/// if a malformed request names one that the GUI would never present.
+fn capture_service(service: IoObject) -> Result<Object, String> {
+    let property = |key: &CFString| {
+        // SAFETY: the property belongs to the caller, the service stays retained.
+        unsafe {
+            IORegistryEntryCreateCFProperty(service, key, ptr::null(), 0)
+                .map(|p| CFRetained::from_raw(p))
+        }
+    };
+    let internal = property(&CFString::from_static_str("Built-In"))
+        .is_some_and(|v| !v.downcast::<CFBoolean>().is_ok_and(|flag| !flag.as_bool()));
+    let class = property(&CFString::from_static_str("bDeviceClass"))
+        .and_then(|v| v.downcast::<CFNumber>().ok())
+        .and_then(|n| n.as_i32());
+    // SAFETY: IOObjectConformsTo only inspects the service's class hierarchy.
+    let is_device = unsafe { IOObjectConformsTo(service, c"IOUSBHostDevice".as_ptr()) } != 0;
+    if internal || matches!(class, None | Some(9)) || !is_device {
+        return Err("Select an external USB device other than a hub.".into());
+    }
+    let mut error: *mut AnyObject = ptr::null_mut();
+    // SAFETY: the documented DeviceCapture bit requests exclusive ownership.
+    // The framework creates a serial completion queue when queue is nil.
+    let device: Option<Retained<AnyObject>> = unsafe {
+        let allocated: Allocated<AnyObject> = msg_send![objc2::class!(IOUSBHostDevice), alloc];
+        let none: Option<&AnyObject> = None;
+        type Interest = block2::Block<dyn Fn(*mut AnyObject, u32, *mut c_void)>;
+        let handler: Option<&Interest> = None;
+        msg_send![allocated, initWithIOService: service, options: 1usize, queue: none,
+            error: &mut error, interestHandler: handler]
+    };
+    device.map(Object).ok_or_else(|| describe(error).1)
+}
+
 pub struct Accessory {
-    accessory: Object,
+    accessory: Option<Object>,
     /// The open device, which the worker's thread replaces when it opens
     /// the accessory again.
     device: Arc<Mutex<Object>>,
@@ -170,6 +254,27 @@ impl Accessory {
     /// Opens the accessory whose XPC representation the app sent, for this
     /// process alone.
     pub fn open(representation: &[u8]) -> Result<Arc<Self>, String> {
+        if crate::host::file::has_owner() {
+            let id = registry_id(representation)?;
+            // The control thread uses the file owner's credentials. Capture and
+            // configure on the device thread, whose process identity is root.
+            let worker = Arc::new(Worker::start()?);
+            let (tx, rx) = mpsc::channel();
+            worker.run(move || {
+                let _ = tx.send(capture(id));
+            });
+            let device = rx
+                .recv_timeout(OPEN_TIMEOUT)
+                .map_err(|_| "Opening the USB device timed out.".to_string())
+                .and_then(|dev| dev);
+            return match device {
+                Ok(device) => Ok(Self::from_device(None, device, worker)),
+                Err(error) => {
+                    worker.stop();
+                    Err(error)
+                }
+            };
+        }
         let class = accessory_class()?;
         // SAFETY: `xpc_data_create` copies the bytes and returns an object
         // this function owns.
@@ -187,16 +292,25 @@ impl Accessory {
         };
         let accessory = Object(accessory.ok_or("The device's description is not valid.")?);
         let device = open_device(&accessory)?;
+        Ok(Self::from_device(
+            Some(accessory),
+            device,
+            Arc::new(Worker::start()?),
+        ))
+    }
+
+    /// Both ownership modes share the same endpoints, completion loop and removal watch.
+    fn from_device(accessory: Option<Object>, device: Object, worker: Arc<Worker>) -> Arc<Self> {
         // SAFETY: a property of the open device.
         let service: IoObject = unsafe { msg_send![device.get(), ioService] };
-        Ok(Arc::new(Self {
+        Arc::new(Self {
             accessory,
             device: Arc::new(Mutex::new(device)),
             speed: speed(service),
-            worker: Arc::new(Worker::start()?),
+            worker,
             interfaces: Arc::default(),
             removal: Arc::default(),
-        }))
+        })
     }
 }
 
@@ -331,7 +445,7 @@ fn request(device: Object, setup: Setup, mut data: Vec<u8>, deadline: Instant, d
 /// completions on `run_loop`. A failure is reported, since the guest sees
 /// only that its request failed.
 fn configure(
-    accessory: &Object,
+    accessory: Option<&Object>,
     slot: &Mutex<Object>,
     run_loop: &CFRunLoop,
     interfaces: &Mutex<Interfaces>,
@@ -351,6 +465,10 @@ fn configure(
         // bootloader, and answers that it is not ready however late it is
         // asked; opening the accessory again lifts that.
         Err((NOT_READY, _)) => {
+            let Some(accessory) = accessory else {
+                failed("The captured device is not ready.");
+                return Err(Failure::Error);
+            };
             close_device(accessory);
             let reopened = match open_device(accessory) {
                 Ok(reopened) => reopened,
@@ -439,7 +557,7 @@ impl Host for Accessory {
         let (worker, interfaces) = (Arc::clone(&self.worker), Arc::clone(&self.interfaces));
         self.worker.run(move || {
             done(configure(
-                &accessory,
+                accessory.as_ref(),
                 &slot,
                 worker.run_loop(),
                 &interfaces,
@@ -504,9 +622,18 @@ impl Drop for Accessory {
             Arc::clone(&self.worker),
         );
         let removal = Arc::clone(&self.removal);
+        let device = Arc::clone(&self.device);
         self.worker.run(move || {
             *removal.lock().unwrap() = None;
             *interfaces.lock().unwrap() = Interfaces::default();
+            let Some(accessory) = accessory else {
+                // SAFETY: destroy returns a captured device to the host's drivers.
+                unsafe {
+                    let _: () = msg_send![device.lock().unwrap().get(), destroy];
+                }
+                worker.stop();
+                return;
+            };
             let closed = RcBlock::new(move |_: *mut AnyObject| worker.stop());
             // SAFETY: closing the accessory; the framework copies the block.
             unsafe {
